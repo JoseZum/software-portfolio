@@ -10,6 +10,7 @@ import { startInstrument } from './transit.js'
 import { endTurn, single, turn } from './turn.js'
 import { flatten, startBook } from './book3d.js'
 import { bindCover } from './binding.js'
+import { readingGuide } from './guide.js'
 import { createMusic } from './music.js'
 import { faces, restoreRuns, runsFor } from './lettering.js'
 
@@ -202,6 +203,7 @@ window.addEventListener('hashchange', openHash)
 await openHash()
 book.querySelector('.fallback').remove()
 const cover = bindCover(book)
+const guide = readingGuide(t, arrow)
 // Give the paper mechanism a composited frame before the driver wakes up.
 if (cover) await new Promise(resolve => {
   const start = () => requestAnimationFrame(() => requestAnimationFrame(resolve))
@@ -213,6 +215,7 @@ if (cover) await new Promise(resolve => {
 try {
   const renderer = startBook({
     cover,
+    guide,
     book,
     spread,
     tools,

@@ -1944,6 +1944,10 @@ export function startBook(env) {
       } else for (const full of scans) full()
     }
     const moving = step(dt, now)
+    if (phone && env.guide) {
+      const side = upright() && leafView.mode !== 'whole' ? (leafView.mode === 'free' ? Math.sign(view.focus[0]) : leafView.side) : 0
+      env.guide.edges(env.chapter() === 0 && side <= 0, env.chapter() === env.count - 1 && side >= 0)
+    }
     // One sample per device pixel, throughout: resampling to the screen softens the ink, and a
     // resolution that changes as a turn starts or ends shows as a jump in focus.
     const scale = Math.min(ratio(), Math.sqrt((phone ? 2200000 : 8300000) / (innerWidth * innerHeight)))
@@ -2065,6 +2069,10 @@ export function startBook(env) {
       if (to >= 0 && to < env.count) env.go(to)
     }
     const zoomed = () => leafView.mode === 'free'
+    env.guide?.connect(dir => {
+      if (zoomed()) Object.assign(leafView, { mode: 'leaf', side: view.focus[0] < 0 ? -1 : 1 })
+      advance(dir)
+    })
     const settlePinch = () => {
       if (view.zoom > 0.94) leafView.mode = 'whole'
       else if (upright() && Math.abs(view.zoom / leafFit.zoom - 1) < 0.08)

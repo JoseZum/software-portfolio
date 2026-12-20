@@ -8,6 +8,8 @@ Al entrar a la [edición web](https://www.jose-zumbado.com/medieval), el Sol y l
 
 Las piezas de papel, la encuadernación y los moldes de dorado están en `art/hours-*.webp`. Para volver a recortarlos ejecutá `node tools/bind.cjs ../Medieval-Assets` con Sharp y fontkit en `NODE_PATH`. El script usa los originales de Chicago y del Met de la biblioteca local, los grabados de la variante Manuscript y las fuentes del repositorio. Las procedencias están en [los créditos](sources.html). El movimiento se arma en `hours.css` y `binding.js`. Al girar la tapa se usan copias pequeñas de las dos hojas que el lector acaba de imprimir.
 
+La primera vez que abrís la tapa aparece una guía en el idioma del libro. Deslizá de una vez para pasar la hoja o tocá **Entendido**. El navegador guarda esa elección en `codexGuideSeen`. Tocá **?** o pulsá la misma tecla para volver a ver los gestos. En vertical, si hay espacio en la mesa, las dos flechas de abajo avanzan o retroceden una hoja por toque.
+
 ## Armorial de la versión 11
 
 En el capítulo V, [Armorial](http://127.0.0.1:5174/#armorial), la página izquierda reúne nueve tecnologías del portafolio. La derecha muestra EC2, ECS con Fargate, Lambda, S3, DynamoDB, RDS, Aurora, CloudFront, SageMaker y Bedrock. Activá **Transcripción** para leer las inscripciones en letra de imprenta.

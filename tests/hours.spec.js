@@ -31,6 +31,14 @@ test('The closed book is an accessible button and reduced motion leaves the cloc
   await expect(cover(page)).toBeHidden()
   await expect(page.locator('#book')).toHaveJSProperty('inert',false)
   await expect(page.locator('#book')).toHaveAttribute('data-opening','index')
+  await expect(page.locator('#instructions')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#instructions')).toBeHidden()
+  await expect(page).not.toHaveURL(/#contents/)
+  await page.keyboard.press('?')
+  await expect(page.locator('#instructions')).toBeVisible()
+  await page.getByRole('button',{name:'Got it'}).click()
+  await expect(page.locator('#instructions')).toBeHidden()
 })
 
 test('The two paper figures move separately. An early press opens the correct edition', async ({page})=>{
@@ -53,6 +61,7 @@ test('A link entered while the cover is closed goes straight to the requested op
   await page.evaluate(()=>location.hash='projects')
   await expect(cover(page)).toBeHidden()
   await expect(page.locator('#book')).toHaveAttribute('data-opening','projects')
+  await expect(page.locator('#instructions')).toBeHidden()
   await page.goto('/#projects-folio-3', {waitUntil:'load'})
   await page.reload()
   await expect(cover(page)).toBeHidden()
