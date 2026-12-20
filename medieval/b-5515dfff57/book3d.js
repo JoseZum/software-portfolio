@@ -2,7 +2,7 @@ import { asset } from './assets.js'
 // The codex as an object on a desk. WebGL lights vellum, ink, paint and gold as one surface,
 // leaves curl under the hand and fall with weight. The live HTML stays on top, transparent and
 // projected onto the page, so reading, links, focus, selection and screen readers are untouched.
-import { canvases, collect, draw, prepare } from './paint.js'
+import { breath, canvases, collect, draw, prepare } from './paint.js'
 
 const NOISE = `
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -503,6 +503,19 @@ void main() {
   if (edge < torn) discard;
 }`
 
+// A band of painted colour, written byte for byte into an sRGB texture (putSRGB).
+const STAGE_VS = `#version 300 es
+void main() { gl_Position = vec4(vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2.0 - 1.0, 0.0, 1.0); }`
+const STAGE_FS = `#version 300 es
+precision highp float;
+uniform highp sampler2D uBand;
+uniform int uTop;
+out vec4 color;
+void main() {
+  vec4 c = texelFetch(uBand, ivec2(gl_FragCoord.x, int(gl_FragCoord.y) - uTop), 0);
+  color = vec4(mix(c.rgb / 12.92, pow((c.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, c.rgb)), c.a);
+}`
+
 // Column-major 4x4 helpers.
 const M = {
   mul(a, b) {
@@ -664,6 +677,10 @@ export function startBook(env) {
   const solidProg = program(SOLID_VS, SOLID_FS)
   const depthProg = program(PAGE_VS, DEPTH_FS)
   const cutProg = program(PAGE_VS, CUT_FS)
+  // The colour copy (putSRGB) compiles with them but is checked only when first used: without it,
+  // colour is copied directly rather than leaving the book unlit.
+  const stagePass = program(STAGE_VS, STAGE_FS).p
+  compiling.pop()
   document.head.append(veil)
   // Keep readable HTML visible while the first opening is painted.
   canvas.hidden = true
@@ -1045,16 +1062,84 @@ export function startBook(env) {
   function freeLeafTex(t) {
     if (t) for (const k of ['albedo', 'height', 'mat']) gl.deleteTexture(t[k])
   }
-  function upload(tex, r, scratch) {
+  function mipmaps(tex) {
+    for (const k of ['albedo', 'height', 'mat']) {
+      gl.bindTexture(gl.TEXTURE_2D, tex[k])
+      gl.generateMipmap(gl.TEXTURE_2D)
+    }
+  }
+  // Chrome copies a canvas into an sRGB texture three times slower than into a plain one, and holds
+  // the frames while it does. The colour goes through a plain texture a band of rows at a time, and a
+  // pass writes each band into the sRGB texture: the same bytes, decoded here and encoded on write.
+  const STAGE_ROWS = 192
+  const stages = new Map()
+  let stageProg, stageFB, stageVAO
+  function putSRGB(t, x, y, w, h, src) {
+    if (stageProg === undefined) {
+      if (gl.getProgramParameter(stagePass, gl.LINK_STATUS)) {
+        stageProg = { p: stagePass, u: { uBand: gl.getUniformLocation(stagePass, 'uBand'), uTop: gl.getUniformLocation(stagePass, 'uTop') } }
+        stageFB = gl.createFramebuffer()
+        stageVAO = gl.createVertexArray()
+      } else {
+        console.warn('Copying colour directly', gl.getProgramInfoLog(stagePass))
+        stageProg = null
+      }
+    }
+    gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x)
+    if (!stageProg) {
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y)
+      gl.bindTexture(gl.TEXTURE_2D, t)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, src)
+      return
+    }
+    let band = stages.get(src.width)
+    if (!band) {
+      if (stages.size > 1) {
+        const [width, old] = stages.entries().next().value
+        gl.deleteTexture(old)
+        stages.delete(width)
+      }
+      band = gl.createTexture()
+      gl.bindTexture(gl.TEXTURE_2D, band)
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, src.width, STAGE_ROWS)
+      stages.set(src.width, band)
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, stageFB)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0)
+    gl.viewport(0, 0, src.width, src.height)
+    gl.useProgram(stageProg.p)
+    gl.bindVertexArray(stageVAO)
+    gl.disable(gl.DEPTH_TEST)
+    gl.enable(gl.SCISSOR_TEST)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, band)
+    gl.uniform1i(stageProg.u.uBand, 0)
+    for (let top = y; top < y + h; top += STAGE_ROWS) {
+      const rows = Math.min(STAGE_ROWS, y + h - top)
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, top)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, 0, w, rows, gl.RGBA, gl.UNSIGNED_BYTE, src)
+      gl.uniform1i(stageProg.u.uTop, top)
+      gl.scissor(x, top, w, rows)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+    }
+    gl.disable(gl.SCISSOR_TEST)
+    gl.enable(gl.DEPTH_TEST)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  }
+  function upload(tex, r, scratch, mips = true) {
     const [x0, y0, x1, y1] = r
     const put = (t, x, y, w, h, format, src) => {
       gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x)
       gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y)
       gl.bindTexture(gl.TEXTURE_2D, t)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, format, gl.UNSIGNED_BYTE, src)
+      if (mips) gl.generateMipmap(gl.TEXTURE_2D)
+    }
+    putSRGB(tex.albedo, x0, y0, x1 - x0, y1 - y0, scratch.albedo)
+    if (mips) {
+      gl.bindTexture(gl.TEXTURE_2D, tex.albedo)
       gl.generateMipmap(gl.TEXTURE_2D)
     }
-    put(tex.albedo, x0, y0, x1 - x0, y1 - y0, gl.RGBA, scratch.albedo)
     put(tex.height, x0, y0, x1 - x0, y1 - y0, gl.RED, scratch.height)
     const h0 = Math.floor(x0 / 2), v0 = Math.floor(y0 / 2)
     const h1 = Math.min(scratch.mat.width, Math.ceil(x1 / 2)), v1 = Math.min(scratch.mat.height, Math.ceil(y1 / 2))
@@ -1067,18 +1152,48 @@ export function startBook(env) {
   // On phones the press and the open book share a resolution. A turn never needs a second bake.
   const texWidth = (close = false) => phone ? 1536 :
     clamp(Math.round((L.pw * Math.min(2, ratio()) * (close ? 4 : 2.65)) / 64) * 64, 1408, close ? 3072 : 2048)
-  // Paints one measured leaf into a GPU texture: a new one, or part of the given one.
-  function bake(page, side, tex, rect) {
+  function scratchFor(page) {
     const key = page.W + 'x' + page.H
     let scratch = scratches.get(key)
     if (!scratch) {
       if (scratches.size > 1) scratches.delete(scratches.keys().next().value)
       scratches.set(key, (scratch = canvases(page.W, page.H)))
     }
+    return scratch
+  }
+  // The cover shows the first opening's leaves while the book is still shut.
+  const imprint = (page, side, scratch) => {
+    if (!open && page.ops.length && env.chapter() === 0) env.cover?.imprint(side, scratch.albedo)
+  }
+  // Paints one measured leaf into a GPU texture: a new one, or part of the given one.
+  function bake(page, side, tex, rect) {
+    const scratch = scratchFor(page)
     tex ??= newLeafTex(page.W, page.H, side)
     const r = draw(page, scratch, rect)
     if (r) upload(tex, r, scratch)
-    if (!open && page.ops.length && env.chapter() === 0) env.cover?.imprint(side, scratch.albedo)
+    imprint(page, side, scratch)
+    return tex
+  }
+  // A whole leaf painted and sent at once holds the page for a third of a second. Painted a band of
+  // rows at a time, with the browser free in between, it is the same texture: every band is clipped
+  // to whole rows, and the half-size material to whole rows of its own. still() says whether the
+  // leaf is still wanted (null when it is not); unless urgent(), bands wait while a leaf moves or a
+  // finger reads.
+  const BAND = 192
+  async function bakeSoon(page, side, still, urgent = () => false) {
+    const tex = newLeafTex(page.W, page.H, side)
+    for (let y = 0; y < page.H; y += BAND) {
+      while ((turn || drag || busyReading()) && !urgent() && still() && !lost) await new Promise(requestAnimationFrame)
+      if (!still() || lost) return freeLeafTex(tex), null
+      const scratch = scratchFor(page)
+      const r = draw(page, scratch, [0, y, page.W, Math.min(page.H, y + BAND)])
+      if (r) upload(tex, r, scratch, false)
+      // The last band leaves the whole leaf on the canvas: nothing else paints between them here.
+      if (y + BAND >= page.H) imprint(page, side, scratch)
+      await breath()
+    }
+    if (!still() || lost) return freeLeafTex(tex), null
+    mipmaps(tex)
     return tex
   }
 
@@ -1146,14 +1261,14 @@ export function startBook(env) {
     if (revision !== layoutId || !wide.matches || lost) return null
     const pages = measureLive()
     await Promise.all(pages.map(prepare))
-    if (revision !== layoutId || !wide.matches || lost) return null
-    const verso = bake(pages[0], 'verso')
-    if (phone) await new Promise(requestAnimationFrame)
-    if (revision !== layoutId || !wide.matches || lost) {
-      freeLeafTex(verso)
-      return null
-    }
-    return { chapter: env.chapter(), key: env.key(), lang: root.lang, pages: { verso: pages[0], recto: pages[1] }, verso, recto: bake(pages[1], 'recto') }
+    const still = () => revision === layoutId && wide.matches && !lost
+    if (!still()) return null
+    // The reader is waiting for this one: it never pauses for the camera.
+    const now = () => true
+    const verso = await bakeSoon(pages[0], 'verso', still, now)
+    const recto = verso && await bakeSoon(pages[1], 'recto', still, now)
+    if (!recto) return freeLeafTex(verso), null
+    return { chapter: env.chapter(), key: env.key(), lang: root.lang, pages: { verso: pages[0], recto: pages[1] }, verso, recto }
   }
 
   // Neighbouring openings are composed offscreen in a closed shadow root and painted from there.
@@ -1211,13 +1326,12 @@ export function startBook(env) {
       await Promise.all(pages.map(prepare))
       await pause()
       if (!relevant()) return null
-      const verso = bake(pages[0], 'verso')
-      await pause()
-      if (!relevant()) {
-        freeLeafTex(verso)
-        return null
-      }
-      return { chapter, key: '', lang: want, edition, pages: { verso: pages[0], recto: pages[1] }, verso, recto: bake(pages[1], 'recto') }
+      // A neighbour the reader has just asked for is pressed without pausing, as by pause() above.
+      const asked = () => chapter === env.chapter()
+      const verso = await bakeSoon(pages[0], 'verso', relevant, asked)
+      const recto = verso && await bakeSoon(pages[1], 'recto', relevant, asked)
+      if (!recto) return freeLeafTex(verso), null
+      return { chapter, key: '', lang: want, edition, pages: { verso: pages[0], recto: pages[1] }, verso, recto }
     })
     pressing = job.catch(() => {})
     return job
@@ -1560,6 +1674,8 @@ export function startBook(env) {
       lastLive = performance.now()
       const cur = open
       if (turn?.auto) return
+      // A whole repaint is under way: what changed meanwhile is painted over it once it is in.
+      if (repainting) return repainting.finally(() => dirty.size && queueLive(dirty.values().next().value))
       if (!cur || turn || painting || cur.chapter !== env.chapter() || cur.lang !== root.lang) return dirty.clear(), release()
       const els = [...dirty]
       dirty.clear()
@@ -1590,7 +1706,23 @@ export function startBook(env) {
         })
       await Promise.all(pages.map(prepare))
       if (open !== cur || turn) return release()
-      for (const [i, name] of [[0, 'verso'], [1, 'recto']]) {
+      const resized = pages[0].W !== cur.verso.W || pages[0].H !== cur.verso.H || pages[1].W !== cur.recto.W || pages[1].H !== cur.recto.H
+      if ((whole || resized) && !editing()) {
+        // Both leaves anew, a band at a time into new textures, traded in together. A pressed leaf
+        // is replaced by its sharper live copy this way after every turn.
+        const still = () => open === cur && cur.chapter === env.chapter() && cur.lang === root.lang
+        const job = (repainting = (async () => {
+          const verso = await bakeSoon(pages[0], 'verso', still)
+          return [verso, verso && await bakeSoon(pages[1], 'recto', still)]
+        })())
+        const fresh = await job.finally(() => { repainting = null })
+        if (!fresh[1] || !still()) return fresh.forEach(freeLeafTex), release()
+        for (const [i, name] of [[0, 'verso'], [1, 'recto']]) {
+          freeLeafTex(cur[name])
+          cur[name] = fresh[i]
+          cur.pages[name] = pages[i]
+        }
+      } else for (const [i, name] of [[0, 'verso'], [1, 'recto']]) {
         const page = pages[i]
         cur.pages[name] = page
         if (page.W !== cur[name].W || page.H !== cur[name].H) {
@@ -1604,6 +1736,7 @@ export function startBook(env) {
       requestAnimationFrame(() => release(landing))
     }), wait)
   }
+  let repainting = null
   // The editor lifts a piece while it moves or resizes: the page shows it, the paint leaves it out,
   // and nothing is repainted until it is put down. Then only where it was and where it landed.
   const lifted = new Set()

@@ -14,6 +14,9 @@ const GOLD = [148, 105, 42]
 
 const images = new Map()
 const svgs = new WeakMap()
+// Lets the browser draw a frame and take input between pieces of a long paint. A plain task:
+// scheduler.yield() resumes ahead of the frame and would chain every piece into one long one.
+export const breath = () => new Promise((r) => setTimeout(r))
 
 // Built-in art is shared throughout the book. A bounded cache keeps replaced
 // uploads and successive masks from retaining every past set of relief maps.
@@ -89,8 +92,17 @@ function surface(w, h) {
   canvas.height = h
   return canvas
 }
+// The relief is worked out a band of rows at a time: prepare() lets the browser breathe between
+// bands, while a leaf drawn at once (relief() below) runs whatever is left in one go.
 function relief(entry) {
-  if (entry.relief) return entry.relief
+  if (!entry.relief) for (const steps = reliefSteps(entry); !steps.next().done;);
+  return entry.relief
+}
+async function reliefSoon(entry) {
+  for (const steps = reliefSteps(entry); !entry.relief && !steps.next().done;) await breath()
+}
+const reliefSteps = (entry) => (entry.steps ??= computeRelief(entry))
+function* computeRelief(entry) {
   const gilded = GILDED.test(entry.img.src)
   const { img } = entry
   // Keep the original miniature in colour. Its relief only needs to resolve the surface grain.
@@ -101,11 +113,18 @@ function relief(entry) {
   const h = Math.max(1, Math.round(img.naturalHeight * scale))
   const src = surface(w, h).getContext('2d', { willReadFrequently: true })
   src.drawImage(entry.picture, 0, 0, w, h)
+  yield
   const px = src.getImageData(0, 0, w, h).data
   const height = new ImageData(w, h)
   const mat = new ImageData(w, h)
   const heights = height.data, materials = mat.data
-  for (let i = 0; i < px.length; i += 4) {
+  // About a quarter of a million pixels a band.
+  const band = Math.max(1, Math.floor(250000 / w)) * w * 4
+  for (let i = 0, next = band; i < px.length; i += 4) {
+    if (i === next) {
+      next += band
+      yield
+    }
     const a = px[i + 3] / 255
     if (a < 0.03) continue
     const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255
@@ -128,7 +147,7 @@ function relief(entry) {
     c.getContext('2d').putImageData(data, 0, 0)
     return c
   }
-  return (entry.relief = { height: toCanvas(height), mat: toCanvas(mat) })
+  entry.relief = { height: toCanvas(height), mat: toCanvas(mat) }
 }
 
 // A canvas silhouette of anything dark, for svgs drawn from markup.
@@ -251,21 +270,72 @@ function inflowText(el) {
 
 const range = document.createRange()
 
+// WebKit on iPhones (iOS 26) measures text that opens with a ::first-letter late: the box it gives
+// for a letter belongs to the one the first letter's length further on, and the last letter reads
+// empty. That length is how far such text is measured back.
+function lateBy(node) {
+  // The last visible letter: zero-width spaces, joiners and soft hyphens read empty anywhere.
+  const last = node.data.search(/[^\s\p{Cf}][\s\p{Cf}]*$/u)
+  if (last < 1) return 0
+  range.setStart(node, last)
+  range.setEnd(node, last + 1)
+  if (range.getBoundingClientRect().width) return 0
+  for (let k = 1; k <= Math.min(4, last); k++) {
+    range.setStart(node, last - k)
+    range.setEnd(node, last - k + 1)
+    if (range.getBoundingClientRect().width) return k
+  }
+  return 0
+}
+// Where such text puts its first letter, from the box of the letter after it: on the same baseline
+// when it runs in the line, or at the top of the first line when it is a floated drop capital.
+const metrics = document.createElement('canvas').getContext('2d')
+function leadBox(text, fl, cs, next) {
+  const px = (v) => parseFloat(v) || 0
+  metrics.font = fontOf(fl, 1)
+  const f = metrics.measureText(text)
+  const fa = f.fontBoundingBoxAscent, fd = f.fontBoundingBoxDescent
+  metrics.font = fontOf(cs, 1)
+  const e = metrics.measureText('Hg')
+  const ea = e.fontBoundingBoxAscent, ed = e.fontBoundingBoxDescent
+  const left = next.left - px(fl.marginRight) - px(fl.borderRightWidth) - px(fl.paddingRight) - f.width
+  const top = fl.cssFloat && fl.cssFloat !== 'none'
+    ? next.top - ((px(cs.lineHeight) || ea + ed) - ea - ed) / 2 + px(fl.marginTop) + px(fl.borderTopWidth) + px(fl.paddingTop) +
+      ((px(fl.lineHeight) || fa + fd) - fa - fd) / 2
+    : next.top + ea - fa
+  return { left, top, right: left + f.width, bottom: top + fa + fd }
+}
+
 function textOps(node, el, cs, box, s, alpha, ops) {
   const str = node.data
   if (!str.trim()) return
   const upper = cs.textTransform === 'uppercase'
   const base = { font: fontOf(cs, s), color: cs.color, ls: (parseFloat(cs.letterSpacing) || 0) * s, shadow: shadowOf(cs, s), alpha, gold: golden(rgb(cs.color)) }
   // ::first-letter has its own face and size on openings and titles.
-  let first = null
+  let first = null, late = 0
   if (node === [...el.childNodes].find((n) => n.nodeType === 3 && n.data.trim())) {
     const fl = getComputedStyle(el, '::first-letter')
     if (fl.fontSize !== cs.fontSize || fl.fontFamily !== cs.fontFamily || fl.color !== cs.color)
       first = { font: fontOf(fl, s), color: fl.color, ls: 0, shadow: shadowOf(fl, s), alpha, gold: golden(rgb(fl.color)) }
+    late = lateBy(node)
+    if (late) {
+      // Measured late, the first range reads as the letter after the first letter.
+      const lead = str.slice(str.search(/\S/), late).trim()
+      range.setStart(node, 0)
+      range.setEnd(node, 1)
+      const next = range.getBoundingClientRect()
+      if (lead && parseFloat(fl.fontSize) > 0) {
+        const g = leadBox(lead, fl, cs, next)
+        const text = fl.textTransform === 'uppercase' ? lead.toUpperCase() : lead
+        ops.push({ k: 'text', ...(first || base), text, x: (g.left - box.left) * s, top: (g.top - box.top) * s, h: (g.bottom - g.top) * s, b: [(g.left - box.left) * s, (g.top - box.top) * s, (g.right - box.left) * s, (g.bottom - box.top) * s] })
+      }
+      first = null
+    }
   }
   for (const m of str.matchAll(/\S+/g)) {
-    let start = m.index
-    const end = start + m[0].length
+    const end = m.index + m[0].length
+    if (end <= late) continue
+    let start = Math.max(m.index, late)
     if (first) {
       range.setStart(node, start)
       range.setEnd(node, start + 1)
@@ -275,8 +345,8 @@ function textOps(node, el, cs, box, s, alpha, ops) {
       start += 1
       if (start >= end) continue
     }
-    range.setStart(node, start)
-    range.setEnd(node, end)
+    range.setStart(node, start - late)
+    range.setEnd(node, end - late)
     for (const r of range.getClientRects()) {
       if (!r.width) continue
       const text = str.slice(start, end)
@@ -427,6 +497,8 @@ export async function prepare(page) {
   // Reading fonts.ready forces a style pass; once every face has arrived there is nothing to wait for.
   if (document.fonts && document.fonts.status !== 'loaded') waits.push(document.fonts.ready)
   await Promise.all(waits)
+  // Each picture's relief between frames, rather than all at once in the middle of a leaf.
+  for (const op of page.ops) if (op.k === 'img' && op.entry.img.naturalWidth) await reliefSoon(op.entry).catch(() => {})
 }
 
 function contain(op, img) {
@@ -437,10 +509,20 @@ function contain(op, img) {
   return [g.x + (g.w - w) / 2, g.y + (g.h - h) / 2, w, h]
 }
 
+// The font's ascent is the same for every word set in it: measured once a font, and again once
+// the faces have arrived, rather than once for each of the thousands of words on a spread.
+const ascents = new Map()
+document.fonts?.addEventListener?.('loadingdone', () => ascents.clear())
+function ascentOf(ctx, font) {
+  let a = ascents.get(font)
+  if (a === undefined) ascents.set(font, (a = ctx.measureText('Hg').fontBoundingBoxAscent))
+  return a
+}
+
 function baseline(ctx, op) {
   ctx.font = op.font
   // The same op is drawn on three canvases and again for every hover; measure it once.
-  op.ascent ??= ctx.measureText('Hg').fontBoundingBoxAscent
+  op.ascent ??= ascentOf(ctx, op.font)
   return op.top + op.ascent
 }
 
@@ -484,7 +566,7 @@ function drawOp(ctx, op, layer) {
         ctx.shadowOffsetY = op.shadow.y
         ctx.shadowBlur = op.shadow.blur
       }
-      op.ascent ??= ctx.measureText(op.text).fontBoundingBoxAscent
+      op.ascent ??= ascentOf(ctx, op.font)
       ctx.fillText(op.text, op.x, op.top + op.ascent)
       break
     }
