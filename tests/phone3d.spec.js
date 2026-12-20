@@ -204,6 +204,57 @@ test('The painted leaves keep their type size whatever text size the phone asks 
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('#spread p')).webkitTextSizeAdjust)).toMatch(/^(none|100%)$/)
 })
 
+// iOS 26 WebKit reads a range in text with a ::first-letter that letter's length late. Imitated
+// here, every word the painter measures must still land where it lands without it.
+test('Words and first letters keep their places when ranges read late, as on an iPhone', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.lateRanges = false
+    const lateIn = (node) => {
+      const el = node?.nodeType === 3 && node.parentElement
+      if (!window.lateRanges || !el || [...el.childNodes].find((n) => n.nodeType === 3 && n.data.trim()) !== node) return 0
+      const cs = getComputedStyle(el), fl = getComputedStyle(el, '::first-letter')
+      if (fl.fontSize === cs.fontSize && fl.fontFamily === cs.fontFamily && fl.color === cs.color && fl.cssFloat === 'none' &&
+        !el.matches('[data-piece][data-lettering]')) return 0
+      return node.data.match(/^[\s\p{P}]*[^\s\p{P}](\s*\p{P}+)?/u)?.[0].length || 0
+    }
+    for (const name of ['getClientRects', 'getBoundingClientRect']) {
+      const real = Range.prototype[name]
+      Range.prototype[name] = function () {
+        const k = this.startContainer === this.endContainer ? lateIn(this.startContainer) : 0
+        if (!k) return real.call(this)
+        const r = document.createRange(), n = this.startContainer.data.length
+        r.setStart(this.startContainer, Math.min(n, this.startOffset + k))
+        r.setEnd(this.startContainer, Math.min(n, this.endOffset + k))
+        return real.call(r)
+      }
+    }
+  })
+  await page.goto('/#author')
+  await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'))
+  const measure = (late) => page.evaluate(async (late) => {
+    const { collect } = await import('/paint.js')
+    const book = document.querySelector('#book'), transform = book.style.transform
+    const veil = [...document.querySelectorAll('style')].find((s) => s.textContent.includes('.gl .binding'))
+    veil.disabled = true
+    book.style.transform = 'none'
+    window.lateRanges = late
+    try {
+      return collect(document.querySelector('#spread > .leaf'), [], 1536).ops.filter((o) => o.k === 'text').map((o) => [o.text, o.x, o.top])
+    } finally {
+      window.lateRanges = false
+      book.style.transform = transform
+      veil.disabled = false
+    }
+  }, late)
+  const truth = new Map((await measure(false)).map(([t, x, y]) => [t, [x, y]]))
+  const late = await measure(true)
+  // The drop capital, the heading's red letter and the words after them, in canvas units (1536 a leaf).
+  for (const word of ['J', 'osé', 'Fabián', 'Zumbado', 'Ruiz.', 'T', 'he', 'Author', 'Rica,', '2006.']) {
+    const [x, y] = late.find(([t]) => t === word).slice(1)
+    expect([Math.abs(x - truth.get(word)[0]) < 6, Math.abs(y - truth.get(word)[1]) < 6], word).toEqual([true, true])
+  }
+})
+
 test('?flat keeps the flowing codex on a phone', async ({ page }) => {
   await page.goto('/?flat#projects')
   await expect(page.locator('#book')).toHaveAttribute('data-chapter', 'projects')
