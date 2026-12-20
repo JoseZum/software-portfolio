@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" /><base href="/medieval/b-be7f0faa69/" />
+    <meta charset="utf-8" /><base href="/medieval/b-8b7cca520d/" />
     <!-- jose-zumbado.com serves the book at /medieval and drops trailing slashes. Restore the slash so relative URLs and #links resolve inside /medieval/. The published copy names its build folder in <base> (tools/publish.cjs). -->
     <script>if (location.pathname === '/medieval') history.replaceState(null, '', '/medieval/' + location.search + location.hash)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -16,6 +16,36 @@
           link.setAttribute('fetchpriority', priority)
           document.head.append(link)
         }
+        // Only the public front door has a closed binding. A chapter, the editor and an
+        // exported manuscript open directly to their leaves. Start cutting before the GL imports.
+        if (window.top === window && !location.hash && !root.hasAttribute('data-packed')) {
+          root.dataset.bound = 'dusk'
+          try { if (localStorage.getItem('codexLang') === 'es') root.lang = 'es' } catch {}
+          const cuts = ['azurite', 'wheel', 'sol', 'luna', 'city', 'mist-0', 'mist-1', 'rays', 'star']
+          const ready = cuts.map(name => {
+            const img = new Image()
+            img.fetchPriority = 'high'
+            img.src = 'art/hours-' + name + '.webp'
+            return img.decode()
+          })
+          const board = new Image()
+          board.src = 'art/hours-board.webp'
+          board.decode().then(() => { if (root.dataset.bound) root.dataset.tooled = '' }, () => {})
+          const start = () => {
+            if (root.dataset.bound === 'dusk') root.dataset.bound = 'dawn'
+          }
+          Promise.allSettled(ready).then(start)
+          setTimeout(start, 3200)
+          // A missing module must leave the static portfolio reachable.
+          addEventListener('DOMContentLoaded', () => {
+            if (document.querySelector('.fallback')) {
+              delete root.dataset.bound
+              delete root.dataset.phone
+              document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1'
+              document.getElementById('book').inert = false
+            }
+          }, { once: true })
+        }
         const lite = () => root.hasAttribute('data-packed') || ['table', 'binding', 'table-grain', 'table-finish', 'binding-finish',
           'vellum-verso', 'vellum-recto', 'grain'].forEach((name) => preload('art/lite/' + name + '.webp', 'high'))
         const phone = () => {
@@ -25,6 +55,9 @@
             if (localStorage.getItem('codexFlat') === 'true') return false
             if (localStorage.getItem('codexLang') === 'es') root.lang = 'es'
           } catch {}
+          // The closed board hides the initial layout. Let startBook try once and switch
+          // back to phone width if GL is missing, instead of starting a second GL context.
+          if (root.hasAttribute('data-bound')) return !!window.WebGL2RenderingContext
           const probe = document.createElement('canvas').getContext('webgl2')
           probe?.getExtension('WEBGL_lose_context')?.loseContext()
           return !!probe
@@ -36,7 +69,7 @@
           return
         }
         root.dataset.phone = ''
-        document.querySelector('meta[name=viewport]').content = 'width=1000, user-scalable=no'
+        document.querySelector('meta[name=viewport]').content = 'width=1000'
         lite()
         // A book that has not opened after half a minute gives way to the flat codex.
         setTimeout(() => {
@@ -67,6 +100,8 @@
     <link rel="modulepreload" href="turn.js" />
     <link rel="modulepreload" href="book3d.js" />
     <link rel="modulepreload" href="paint.js" />
+    <link rel="modulepreload" href="binding.js" />
+    <link rel="modulepreload" href="guide.js" />
     <link rel="modulepreload" href="music.js" />
     <link rel="icon" href="art/eclipse.webp" />
     <link rel="preload" href="fonts/unifrakturmaguntia.woff2" as="font" type="font/woff2" crossorigin />
@@ -75,9 +110,53 @@
     <link rel="preload" href="fonts/im-fell-english.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="fonts/eb-garamond.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="codex.css" />
+    <link rel="stylesheet" href="hours.css" />
     <script type="module" src="reader.js"></script>
   </head>
   <body>
+    <div id="front-cover" hidden>
+      <button id="open-book" type="button">
+        <span class="hours-threads" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="hours-seat">
+          <span class="hours-pile" aria-hidden="true"><canvas class="recto-proof"></canvas></span>
+          <span class="hours-hinge">
+            <span class="hours-front">
+              <span class="hours-hide"><span class="hours-name">José Zumbado</span></span>
+              <span class="hours-clock" aria-hidden="true">
+                <span class="hours-sky">
+                  <span class="hours-stars"></span>
+                  <span class="hour-charm"></span><span class="hour-charm"></span><span class="hour-charm"></span>
+                  <span class="hours-moon"></span>
+                  <span class="hours-sun"><span></span></span>
+                  <span class="hours-cloud west"></span><span class="hours-cloud east"></span>
+                  <span class="hours-city"></span>
+                </span>
+                <span class="hours-wheel"></span>
+              </span>
+              <span class="hours-clasp top" aria-hidden="true"></span>
+              <span class="hours-clasp bottom" aria-hidden="true"></span>
+              <span class="hours-invite"><span lang="en">Open the book</span><span lang="es">Abrir el libro</span>
+                <svg viewBox="0 0 74 22" aria-hidden="true"><path fill="currentColor" d="M0 11l11-3 4 2h42L43 1l30 10-30 10 14-9H15l-4 2z"/></svg>
+              </span>
+              <span class="hours-opening" aria-hidden="true"><span lang="en">Opening…</span><span lang="es">Abriendo…</span></span>
+            </span>
+            <span class="hours-lining" aria-hidden="true"><canvas class="verso-proof"></canvas></span>
+          </span>
+        </span>
+        <span class="hours-wait" aria-hidden="true"><span lang="en">Loading the book…</span><span lang="es">Cargando el libro…</span></span>
+      </button>
+    </div>
+    <script>
+      if (document.documentElement.hasAttribute('data-bound')) {
+        // Remember a tap even before the reader has arrived over a slow connection.
+        const front = document.getElementById('front-cover')
+        front.hidden = false
+        front.addEventListener('click', () => {
+          front.dataset.requested = ''
+          document.documentElement.dataset.bound = 'dawn'
+        }, { once: true })
+      }
+    </script>
     <main id="book">
       <article class="fallback">
         <h1>José Fabián Zumbado Ruiz</h1>

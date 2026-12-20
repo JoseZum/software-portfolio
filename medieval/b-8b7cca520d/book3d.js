@@ -622,6 +622,10 @@ export function startBook(env) {
   veil.textContent = VEIL
 
   // GL plumbing ------------------------------------------------------------------------------
+  // Queue all compiles before waiting on the driver. Poll once per frame where
+  // supported, so linking the lighting passes doesn't stop the paper dial.
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  const compiling = []
   function program(vs, fs) {
     const p = gl.createProgram()
     for (const [type, src] of [
@@ -631,18 +635,30 @@ export function startBook(env) {
       const s = gl.createShader(type)
       gl.shaderSource(s, src)
       gl.compileShader(s)
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s))
       gl.attachShader(p, s)
+      gl.deleteShader(s)
     }
     gl.linkProgram(p)
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p))
-    const u = {}
-    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS)
-    for (let i = 0; i < n; i++) {
-      const name = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, '')
-      u[name] = gl.getUniformLocation(p, name)
+    const pass = { p, u: {} }
+    compiling.push(pass)
+    return pass
+  }
+  function linked() {
+    if (parallel && compiling.some(({ p }) => !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR))) return false
+    for (const { p, u } of compiling) {
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        console.warn('Cannot light the book', gl.getProgramInfoLog(p))
+        unlight()
+        return false
+      }
+      const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS)
+      for (let i = 0; i < n; i++) {
+        const name = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, '')
+        u[name] = gl.getUniformLocation(p, name)
+      }
     }
-    return { p, u }
+    compiling.length = 0
+    return true
   }
   const pageProg = program(PAGE_VS, PAGE_FS)
   const solidProg = program(SOLID_VS, SOLID_FS)
@@ -652,15 +668,18 @@ export function startBook(env) {
   // Keep readable HTML visible while the first opening is painted.
   canvas.hidden = true
   let lost = false
-  canvas.addEventListener('webglcontextlost', () => {
+  function unlight() {
     lost = true
     canvas.hidden = true
+    veil.remove()
     book.style.removeProperty('transform')
     root.classList.remove('gl')
     delete root.dataset.turn
     delete root.dataset.lit
     flatten()
-  })
+    env.cover?.loaded()
+  }
+  canvas.addEventListener('webglcontextlost', unlight)
 
   function texture(w, h, internal, lv) {
     const t = gl.createTexture()
@@ -1059,6 +1078,7 @@ export function startBook(env) {
     tex ??= newLeafTex(page.W, page.H, side)
     const r = draw(page, scratch, rect)
     if (r) upload(tex, r, scratch)
+    if (!open && page.ops.length && env.chapter() === 0) env.cover?.imprint(side, scratch.albedo)
     return tex
   }
 
@@ -1326,7 +1346,7 @@ export function startBook(env) {
   let ribbonPull = 0
   let drag = null
   function onMove(e) {
-    if (editing() || (phone && e.pointerType === 'touch')) return
+    if (book.inert || editing() || (phone && e.pointerType === 'touch')) return
     pointer.inside = true
     pointer.nx = (e.clientX / innerWidth) * 2 - 1
     pointer.ny = (e.clientY / innerHeight) * 2 - 1
@@ -1357,7 +1377,7 @@ export function startBook(env) {
     wake()
   }
   function onDown(e) {
-    if (editing() || (phone && e.pointerType === 'touch')) return
+    if (book.inert || editing() || (phone && e.pointerType === 'touch')) return
     if (e.button !== 0 || turn || !VP || !open || e.target.closest?.(interactive)) return
     if (!wide.matches || lost) return
     const z = zone(ray(e.clientX, e.clientY))
@@ -1896,9 +1916,11 @@ export function startBook(env) {
     const dt = Math.min(0.05, (now - last) / 1000)
     last = now
     if (!L.W || !open || !wide.matches || lost || !materials()) return
+    if (compiling.length && !linked()) return wake()
     // Refit before step aims the camera, even when an idle reader rotates the phone.
     if (phone && (canvas.hidden || fittedAspect == null)) camera()
-    if (canvas.hidden) {
+    const firstFrame = canvas.hidden
+    if (firstFrame) {
       if (phone) {
         if (upright() && leafView.mode === 'leaf') {
           view.zoom = view.tzoom = leafFit.zoom
@@ -1922,6 +1944,10 @@ export function startBook(env) {
       } else for (const full of scans) full()
     }
     const moving = step(dt, now)
+    if (phone && env.guide) {
+      const side = upright() && leafView.mode !== 'whole' ? (leafView.mode === 'free' ? Math.sign(view.focus[0]) : leafView.side) : 0
+      env.guide.edges(env.chapter() === 0 && side <= 0, env.chapter() === env.count - 1 && side >= 0)
+    }
     // One sample per device pixel, throughout: resampling to the screen softens the ink, and a
     // resolution that changes as a turn starts or ends shows as a jump in focus.
     const scale = Math.min(ratio(), Math.sqrt((phone ? 2200000 : 8300000) / (innerWidth * innerHeight)))
@@ -1933,6 +1959,7 @@ export function startBook(env) {
     camera()
     align()
     render()
+    if (firstFrame) env.cover?.loaded()
     if (moving || turn || drag) wake()
   }
 
@@ -2042,6 +2069,10 @@ export function startBook(env) {
       if (to >= 0 && to < env.count) env.go(to)
     }
     const zoomed = () => leafView.mode === 'free'
+    env.guide?.connect(dir => {
+      if (zoomed()) Object.assign(leafView, { mode: 'leaf', side: view.focus[0] < 0 ? -1 : 1 })
+      advance(dir)
+    })
     const settlePinch = () => {
       if (view.zoom > 0.94) leafView.mode = 'whole'
       else if (upright() && Math.abs(view.zoom / leafFit.zoom - 1) < 0.08)
@@ -2063,7 +2094,7 @@ export function startBook(env) {
       x, y, t: performance.now(), moved: 0, link, panning,
     })
     window.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'touch' || editing() || !VP || lost || !open ||
+      if (book.inert || e.pointerType !== 'touch' || editing() || !VP || lost || !open ||
           e.target.closest?.('dialog, input, select, textarea, [contenteditable]')) return
       handling = true
       fingers.set(e.pointerId, [e.clientX, e.clientY])
@@ -2191,7 +2222,7 @@ export function startBook(env) {
   window.addEventListener(
     'wheel',
     (e) => {
-      if (editing() || e.ctrlKey || !pointer.hit || !wide.matches || lost) return
+      if (book.inert || editing() || e.ctrlKey || !pointer.hit || !wide.matches || lost) return
       e.preventDefault()
       view.tzoom = clamp(view.tzoom * Math.exp(e.deltaY * 0.0012), 0.36, 1)
       const k = ((1 - view.tzoom) / 0.64) * 0.9
@@ -2209,6 +2240,7 @@ export function startBook(env) {
     }
     ++layoutId
     painting = turn = drag = selfNav = null
+    env.cover?.loaded()
     clearTimeout(spriteTimer)
     delete root.dataset.turn
     delete root.dataset.lit
@@ -2266,6 +2298,10 @@ export function startBook(env) {
   })
   onRender({ detail: { previous: -1, current: env.chapter() } })
   const allMaterials = [wood, leather, woodGrain, woodFinish, hideFinish, skins.verso, skins.recto, grain]
+  // If the full scan and its small copy both failed, keep the readable HTML.
+  Promise.all(allMaterials.map(t => t.ready)).then(() => {
+    if (!lost && allMaterials.some(t => !t.loaded && !t.sharp)) unlight()
+  })
   window.__codex = { get open() { return open }, gl, sheets, L, pointer, view, leafFit, leafView, get ribbonPull() { return ribbonPull }, get turn() { return turn },
     get sharp() { return allMaterials.every((t) => t.sharp) } }
   return { active: true }
