@@ -29,6 +29,125 @@ const still = (page, chapter = null) => page.waitForFunction((chapter) => {
 }, chapter)
 const opening = (page, slug) => expect(page.locator('#book')).toHaveAttribute('data-opening', slug)
 
+test('An early swipe waits for the cutouts, the leather and both painted pages', async ({page}) => {
+  const hold = async pattern => {
+    let release
+    const gate = new Promise(resolve => { release = resolve })
+    await page.route(pattern, async route => { await gate; await route.continue() })
+    return release
+  }
+  const module = await hold('**/reader.js')
+  const moon = await hold('**/hours-luna.webp')
+  const board = await hold('**/hours-board.webp')
+  const paper = await hold('**/art/phone/vellum-recto.webp')
+  try {
+    await page.goto('/',{waitUntil:'commit'})
+    const front = page.locator('#front-cover')
+    const state = page.locator('html')
+    await expect(page.locator('#open-book')).toBeVisible()
+    await touch(page,[[[.81,.48],[.16,.48]]])
+    await expect(front).toHaveAttribute('data-requested','')
+    await expect(state).toHaveAttribute('data-bound','dusk')
+    await expect(page.locator('.hours-signet')).toHaveCSS('opacity','1')
+    await expect(page.locator('.hours-sky')).toHaveCSS('opacity','0')
+    module()
+    moon()
+    await expect(state).toHaveAttribute('data-bound','dawn')
+    await expect(page.locator('.hours-hide')).toHaveCSS('opacity','0')
+    await page.waitForFunction(() => window.__codex?.open)
+    await expect(state).not.toHaveAttribute('data-lit')
+    paper()
+    await expect(state).toHaveAttribute('data-lit','')
+    await expect(front).not.toHaveAttribute('data-ready')
+    await expect(page.locator('.hours-hide')).toHaveCSS('opacity','0')
+    await expect(page.locator('#book')).toHaveJSProperty('inert',true)
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('#front-cover canvas')]
+      .every(c => c.width > 300 && c.height > c.width))).toBe(true)
+    board()
+    await page.waitForSelector('#reading-guide[data-show]')
+    await still(page,0)
+    expect(await page.evaluate(() => [__codex.sharp,__codex.gl.getError()])).toEqual([true,0])
+  } finally {
+    module(); moon(); board(); paper()
+  }
+})
+
+test('The very last miniature holds the sky and every printed opening turns offline', async ({page,context}) => {
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  await page.route('**/art/phone/hare.webp', async route => { await held; await route.continue() })
+  const last = page.waitForRequest('**/art/phone/hare.webp')
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype
+    const allocate = gl.texStorage2D
+    window.printed = 0
+    gl.texStorage2D = function(target, levels, format, w, h) {
+      if (format === this.SRGB8_ALPHA8 && levels > 1 && w > 512) window.printed++
+      return allocate.call(this, target, levels, format, w, h)
+    }
+  })
+  try {
+    await page.goto('/', {waitUntil:'domcontentloaded'})
+    await last
+    await page.waitForSelector('html[data-lit]')
+    await expect(page.locator('html')).toHaveAttribute('data-bound','dawn')
+    await expect(page.locator('#front-cover')).not.toHaveAttribute('data-ready')
+  } finally { release() }
+  await page.waitForSelector('#front-cover[data-ready]')
+  const count = await page.evaluate(() => window.printed)
+  // Twelve ordinary openings plus five project variants, two leaves each.
+  expect(count).toBe(34)
+  await context.setOffline(true)
+  await page.locator('#open-book').tap()
+  await page.waitForSelector('#reading-guide[data-show]')
+  const next = page.locator('[data-leaf="1"]')
+  for (let chapter=1; chapter<12; chapter++) {
+    await next.tap()
+    await next.tap()
+    await still(page,chapter)
+    expect((await camera(page)).side).toBe(-1)
+    expect(await page.evaluate(() => [...document.querySelectorAll('#spread img')]
+      .every(img => img.complete && img.naturalWidth > 0))).toBe(true)
+  }
+  await next.tap()
+  await expect(next).toBeDisabled()
+  for (const key of ['tee','ufc','album','bank','morpho']) {
+    await page.evaluate(key => {location.hash = 'projects/' + key}, key)
+    await page.waitForFunction(key => window.__codex.open.key === key && !window.__codex.turn, key)
+  }
+  await page.evaluate(() => {location.hash = 'contents'})
+  await still(page,0)
+  expect(await page.evaluate(() => [window.printed, __codex.gl.getError(), scrollY])).toEqual([count,0,0])
+  expect(errors).toEqual([])
+})
+
+test('A chapter link keeps a single moving engraving until the desk is ready', async ({page}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  await page.route('**/art/phone/table.webp', async route => {
+    await held
+    await route.continue()
+  })
+  const dial = page.locator('#chapter-rose')
+  try {
+    await page.goto('/#projects', { waitUntil: 'domcontentloaded' })
+    await expect(dial).toBeVisible()
+    await expect(page.locator('#front-cover')).toBeHidden()
+    await expect(page.locator('[data-leaf="1"]')).toBeHidden()
+    expect(await dial.evaluate(el => el.getAnimations({subtree:true})
+      .map(a => a.effect.target.className))).toEqual(['hours-dial'])
+    await page.waitForFunction(() => window.__codex?.open)
+    await expect(dial).toBeVisible()
+  } finally { release() }
+  await page.waitForSelector('html[data-lit]')
+  await expect(dial).toHaveCount(0)
+  await expect(page.locator('[data-leaf="1"]')).toBeVisible()
+  await opening(page, 'projects')
+})
+
 test('The first swipe teaches itself and the desk arrows step between facing leaves', async ({page}) => {
   await page.addInitScript(()=>localStorage.codexLang='es')
   await page.goto('/')
@@ -66,6 +185,35 @@ test('The first swipe teaches itself and the desk arrows step between facing lea
   await expect(help).toBeHidden()
   await expect(page.locator('#guide-toggle')).toBeVisible()
   expect(await page.evaluate(()=>[scrollY,window.__codex.gl.getError()])).toEqual([0,0])
+})
+
+test('The second tap counts on the new spread even when its map is still arriving', async ({page}) => {
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  await page.route('**/emblems.js', async route => {
+    await held
+    await route.continue()
+  })
+  await page.goto('/#projects', {waitUntil:'domcontentloaded'})
+  await page.waitForSelector('html[data-lit]')
+  const next = page.locator('[data-leaf="1"]')
+  const prev = page.locator('[data-leaf="-1"]')
+  try {
+    await next.tap()
+    await next.tap()
+    await expect(page).toHaveURL(/#projects-folio-3$/)
+    await opening(page, 'projects')
+    await next.tap()
+    await expect(page.locator('#reading-guide')).toHaveAttribute('data-waiting', '1')
+  } finally { release() }
+  await opening(page,'projects-folio-3')
+  await still(page,3)
+  expect((await camera(page)).side).toBe(1)
+  await expect(page.locator('#reading-guide')).not.toHaveAttribute('data-waiting')
+  for (const btn of [prev,prev,prev,next,prev]) await btn.tap()
+  await still(page,2)
+  expect((await camera(page)).side).toBe(-1)
+  expect(await page.evaluate(() => [scrollY,__codex.gl.getError()])).toEqual([0,0])
 })
 
 test('A phone reads the lit book one leaf at a time, by swipe, tap, pinch and link', async ({ page }) => {

@@ -49,6 +49,13 @@ test('The two paper figures move separately. An early press opens the correct ed
   await expect(page.locator('.hours-sun')).toHaveCSS('animation-name','hours-rise')
   await expect(page.locator('.hours-moon')).toHaveCSS('animation-name','hours-wane')
   await cover(page).click()
+  await expect(page.locator('#front-cover')).toHaveAttribute('data-requested','')
+  const animation = await page.locator('.hours-wheel').evaluate(el => {
+    const wheel = el.getAnimations().find(a=>a.animationName==='hours-wheel')
+    return [wheel?.playbackRate, wheel?.effect.getTiming().duration]
+  })
+  expect(animation[0]).toBe(1)
+  expect(animation[1]).toBeGreaterThan(3000)
   await expect(cover(page)).toBeHidden({timeout:15000})
   await expect(page.locator('#book')).toHaveAttribute('data-opening','index')
   await expect(page.locator('#spread h1')).toHaveText('José Fabián Zumbado Ruiz')

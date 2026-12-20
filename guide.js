@@ -97,14 +97,37 @@ export function readingGuide(t, arrow) {
   describe()
   return {
     connect(turn) {
-      for(const btn of [prev,next]) btn.addEventListener('click',()=>{
-        show(false)
-        turn(Number(btn.dataset.leaf))
-      })
+      for (const btn of [prev,next]) {
+        const step = () => {
+          show(false)
+          turn(Number(btn.dataset.leaf))
+        }
+        // A touch immediately after a swipe can have pointerup but no synthetic
+        // click. Handle it here, leaving mouse, keyboard and assistive clicks intact.
+        let start, touched = -Infinity
+        btn.addEventListener('pointerdown', e => {
+          start = e.pointerType === 'touch' && e.isPrimary ? e : null
+        })
+        btn.addEventListener('pointercancel', () => { start = null })
+        btn.addEventListener('pointerup', e => {
+          const down = start
+          start = null
+          if (!down || e.pointerId !== down.pointerId || btn.disabled) return
+          touched = performance.now()
+          if (Math.hypot(e.clientX-down.clientX, e.clientY-down.clientY) * (visualViewport?.scale || 1) < 18) step()
+        })
+        btn.addEventListener('click', e => {
+          if (e.detail && performance.now()-touched < 700) return
+          step()
+        })
+      }
     },
-    edges(first,last) {
+    edges(first,last,waiting) {
       if (prev.disabled!==first) prev.disabled=first
       if (next.disabled!==last) next.disabled=last
+      if (waiting) {
+        if (help.dataset.waiting !== String(waiting)) help.dataset.waiting = waiting
+      } else if (help.hasAttribute('data-waiting')) delete help.dataset.waiting
     }
   }
 }

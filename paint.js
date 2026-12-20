@@ -37,7 +37,7 @@ async function decodeMiniature(entry) {
     oldest.picture = oldest.img
   }
 }
-function load(src, mask) {
+function load(src, mask, source) {
   const cache = mask || src.startsWith('data:') ? edited :
     src.startsWith('blob:') && src.endsWith('.svg') ? insignia : images
   const key = mask ? src+'|'+mask : src
@@ -49,8 +49,10 @@ function load(src, mask) {
     }
     return cached
   }
-  const img = new Image()
-  img.src = asset(src)
+  // A prepared leaf already decoded its pictures. Keep using those objects
+  // for colour and relief even if the browser declines to cache their URLs.
+  const img = source || new Image()
+  if (!source) img.src = asset(src)
   const entry = {img, picture:img, ready:img.decode().catch(() => {})}
   if (!mask && img.src.endsWith('.webp') && document.documentElement.hasAttribute('data-phone') && window.createImageBitmap) {
     // Reuse the same decode across colour, relief and the GPU upload.
@@ -476,7 +478,8 @@ export async function prepare(page) {
   }
   for (const op of page.ops) {
     if (op.k === 'img') {
-      op.entry = load(op.src, op.el.dataset.mask)
+      const existing = !globalThis.codexResources && op.el.naturalWidth && !op.el.dataset.mask ? op.el : null
+      op.entry = load(op.src, op.el.dataset.mask, existing)
       waits.push(op.entry.ready)
     } else if (op.k === 'svg') {
       const cached = svgs.get(op.el)

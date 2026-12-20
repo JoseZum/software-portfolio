@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- A phone with WebGL 2 lays out the desk, 1000 pixels wide, and the lit book frames one leaf at a time.
          Without it, with ?flat in the address or with localStorage codexFlat = 'true', the leaves stack as a flat codex.
-         Wherever the lit book will open, its quarter-size materials are asked for at once (book3d.js, imageTexture). -->
+         Start the materials at the density the renderer will actually use (book3d.js, imageTexture). -->
     <script>
       (() => {
         const root = document.documentElement
@@ -21,21 +21,20 @@
         if (window.top === window && !location.hash && !root.hasAttribute('data-packed')) {
           root.dataset.bound = 'dusk'
           try { if (localStorage.getItem('codexLang') === 'es') root.lang = 'es' } catch {}
-          const cuts = ['azurite', 'wheel', 'sol', 'luna', 'city', 'mist-0', 'mist-1', 'rays', 'star']
-          const ready = cuts.map(name => {
+          // Do not let the reader's fonts and scans jump ahead of the paper sky.
+          const cuts = ['star', 'wheel', 'azurite', 'luna', 'mist-0', 'mist-1', 'city', 'sol', 'rays']
+          const cut = (name, priority, folder = 'art/') => {
             const img = new Image()
-            img.fetchPriority = 'high'
-            img.src = 'art/hours-' + name + '.webp'
-            return img.decode()
-          })
-          const board = new Image()
-          board.src = 'art/hours-board.webp'
-          board.decode().then(() => { if (root.dataset.bound) root.dataset.tooled = '' }, () => {})
-          const start = () => {
-            if (root.dataset.bound === 'dusk') root.dataset.bound = 'dawn'
+            img.fetchPriority = priority
+            img.src = folder + 'hours-' + name + '.webp'
+            return img.decode().then(() => img, () => null)
           }
-          Promise.allSettled(ready).then(start)
-          setTimeout(start, 3200)
+          root.sky = Promise.all(cuts.map(name => cut(name, 'high')))
+          const small = matchMedia('(pointer: coarse) and (max-width: 930px)').matches
+          root.binding = Promise.all([
+            small ? cut('board','auto','art/phone/').then(img => img || cut('board','auto')) : cut('board','auto'),
+            cut('clasp','auto'), cut('edge','auto')
+          ])
           // A missing module must leave the static portfolio reachable.
           addEventListener('DOMContentLoaded', () => {
             if (document.querySelector('.fallback')) {
@@ -46,8 +45,13 @@
             }
           }, { once: true })
         }
-        const lite = () => root.hasAttribute('data-packed') || ['table', 'binding', 'table-grain', 'table-finish', 'binding-finish',
-          'vellum-verso', 'vellum-recto', 'grain'].forEach((name) => preload('art/lite/' + name + '.webp', 'high'))
+        const materials = folder => {
+          if (root.hasAttribute('data-packed')) return
+          const scans = ['table', 'binding', 'table-grain', 'table-finish', 'binding-finish',
+            'vellum-verso', 'vellum-recto', 'grain']
+          if (folder === 'phone') scans.push('wear', 'patina')
+          for (const name of scans) preload('art/' + folder + '/' + name + '.webp', root.dataset.bound ? 'auto' : 'high')
+        }
         const phone = () => {
           if (window.top !== window || !matchMedia('(pointer: coarse) and (max-width: 930px)').matches) return false
           if (/[?&]flat\b/.test(location.search)) return false
@@ -64,16 +68,17 @@
         }
         if (!phone()) {
           // The flat codex shows its first leaf on this skin; on a desk the lit book follows.
-          preload('art/vellum-verso.webp')
-          if (window.top === window && matchMedia('(min-width: 931px)').matches) lite()
+          if (!root.dataset.bound || !matchMedia('(min-width: 931px)').matches) preload('art/vellum-verso.webp')
+          if (window.top === window && matchMedia('(min-width: 931px)').matches) materials('lite')
           return
         }
         root.dataset.phone = ''
         document.querySelector('meta[name=viewport]').content = 'width=1000'
-        lite()
+        materials('phone')
         // A book that has not opened after half a minute gives way to the flat codex.
         setTimeout(() => {
-          if (root.classList.contains('gl') || !root.hasAttribute('data-phone')) return
+          if (root.dataset.bound || root.classList.contains('gl') || !root.hasAttribute('data-phone')) return
+          document.getElementById('chapter-rose')?.remove()
           delete root.dataset.phone
           document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1'
         }, 30000)
@@ -86,11 +91,6 @@
     />
     <title>José Fabián Zumbado Ruiz · Codex</title>
     <link rel="icon" href="art/eclipse.webp" />
-    <link rel="preload" href="fonts/unifrakturmaguntia.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="fonts/missaali.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="fonts/aboensis.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="fonts/im-fell-english.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="fonts/eb-garamond.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="codex.css" />
     <link rel="stylesheet" href="hours.css" />
     <script type="module" src="reader.js"></script>
@@ -105,6 +105,27 @@
             <span class="hours-front">
               <span class="hours-hide"><span class="hours-name">José Zumbado</span></span>
               <span class="hours-clock" aria-hidden="true">
+                <!-- The first engraving travels in the HTML. There are no network
+                     dependencies, fonts or external fragment references in it. -->
+                <span class="hours-signet">
+                  <span class="hours-dial">
+                    <svg viewBox="-180 -180 360 360" fill="none" stroke="currentColor" stroke-width="1.1">
+                      <circle r="166"/><circle r="162" stroke-width="3.6" stroke-dasharray=".9 7.5823"/>
+                      <circle r="158"/><circle r="145"/><circle r="140" stroke-width="2.5"/>
+                      <circle r="133" stroke-dasharray="1 10.606"/>
+                      <g class="hours-orbits">
+                        <circle cy="-44" r="88"/><circle cy="44" r="88"/>
+                        <circle cx="-44" r="88"/><circle cx="44" r="88"/>
+                        <circle r="102" stroke-dasharray="1 3"/>
+                        <circle r="70"/><circle r="64"/>
+                      </g>
+                      <g class="hours-compass"></g>
+                      <circle r="39"/><circle r="35.5" stroke-width="2"/>
+                      <path d="M7 -28A29 29 0 1 0 29 11Q5 22-4 3Q-13 -13 7 -28Z" fill="currentColor"/>
+                      <path d="M14 -21 16 -10 25 -8 16 -6 14 4 12 -6 3 -8 12 -10Z" fill="currentColor"/>
+                    </svg>
+                  </span>
+                </span>
                 <span class="hours-sky">
                   <span class="hours-stars"></span>
                   <span class="hour-charm"></span><span class="hour-charm"></span><span class="hour-charm"></span>
@@ -125,19 +146,61 @@
             <span class="hours-lining" aria-hidden="true"><canvas class="verso-proof"></canvas></span>
           </span>
         </span>
-        <span class="hours-wait" aria-hidden="true"><span lang="en">Loading the book…</span><span lang="es">Cargando el libro…</span></span>
       </button>
+      <div id="hours-measure" role="progressbar" aria-label="Preparing the book" aria-valuenow="0">
+        <span lang="en">Preparing the book</span><span lang="es">Preparando el libro</span>
+        <span class="hours-amount" aria-hidden="true"></span>
+        <i aria-hidden="true"></i>
+      </div>
     </div>
     <script>
-      if (document.documentElement.hasAttribute('data-bound')) {
-        // Remember a tap even before the reader has arrived over a slow connection.
+      (() => {
         const front = document.getElementById('front-cover')
+        const root = document.documentElement
+        const direct = window.top === window && location.hash && !root.hasAttribute('data-packed') &&
+          (root.hasAttribute('data-phone') || matchMedia('(min-width: 931px)').matches)
+        if (!direct && !root.dataset.bound) return
+        const spokes = front.querySelector('.hours-compass')
+        spokes.innerHTML = Array.from({length: 12}, (_, i) => `
+          <g transform="rotate(${i*30})">
+            <path d="M0 -40 -7 -57 0 -${i%3 ? 93 : 123} 7 -57Z"/>
+            <path d="M0 -40 -7 -57 0 -${i%3 ? 93 : 123}Z" fill="currentColor"/>
+            <path d="M0 -157 3 -151 0 -146 -3 -151Z" fill="currentColor"/>
+            <circle cx="34" cy="-126" r="3.1"/>
+          </g>`).join('')
+        // A chapter URL needs neither the paper images nor an extra tap. Show
+        // the inline engraving until the requested leaf is actually painted.
+        if (direct) {
+          const rose = front.querySelector('.hours-signet')
+          rose.id = 'chapter-rose'
+          rose.setAttribute('aria-hidden', 'true')
+          front.after(rose)
+          addEventListener('DOMContentLoaded', () => {
+            if (!document.querySelector('#book').dataset.reading) rose.remove()
+          }, {once:true})
+          return
+        }
         front.hidden = false
-        front.addEventListener('click', () => {
-          front.dataset.requested = ''
-          document.documentElement.dataset.bound = 'dawn'
-        }, { once: true })
-      }
+        // A tap before the module or the images arrive requests the opening once.
+        // It never skips the play or exposes half of a progressive image.
+        front.addEventListener('click', () => { front.dataset.requested = '' }, { once: true })
+        let down
+        front.addEventListener('pointerdown', e => { down = e.isPrimary ? e : null })
+        front.addEventListener('pointercancel', () => { down = null })
+        front.addEventListener('pointerup', e => {
+          if (down && down.pointerId === e.pointerId &&
+              down.clientX-e.clientX > Math.max(innerWidth*.07, Math.abs(e.clientY-down.clientY)*1.25))
+            front.querySelector('button').click()
+          down = null
+        })
+        front.dawn = root.sky.then(async cuts => {
+          if (!root.dataset.bound) return
+          if (cuts.some(img => !img)) root.dataset.signet = ''
+          root.dataset.bound = 'dawn'
+          const wheel = front.querySelector('.hours-wheel')
+          await Promise.allSettled(wheel.getAnimations().map(a => a.finished))
+        })
+      })()
     </script>
     <main id="book">
       <article class="fallback">

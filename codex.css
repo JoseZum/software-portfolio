@@ -2227,8 +2227,14 @@ html[data-phone] { overflow: hidden; touch-action: none; overscroll-behavior: no
 html[data-phone], html[data-phone] body { -webkit-text-size-adjust: none !important; text-size-adjust: none !important; }
 /* Until the lit book opens, a phone shows a cover rather than a desk at 0.4 times its size, and the
    flat skin, grain, binding and desk under it stay unfetched: the 3D book draws its own. */
-html[data-phone]:not([data-lit]) { --leather: #3a1c0f; }
-html[data-phone]:not([data-lit]) :is(.vellum, .grain) { display: none; }
+html[data-phone] { --leather: #3a1c0f; }
+/* The camera fits the page in either orientation. Keep the printed layout
+   constant when the phone rotates or its browser bars move. */
+html[data-phone] #book { width: 920px; }
+/* WebGL supplies both layers, including while measuring an interactive
+   region with the veil lifted. Don't request the desktop scans on a tap. */
+html[data-phone] :is(.vellum, .grain) { display: none; }
+html[data-phone] :is(#field-notes, #songbook) { background-image: url(art/phone/vellum-recto.webp); }
 html[data-phone]:not([data-lit],[data-bound]) body::after {
   content: '\269C\A Opening the codex';
   white-space: pre;

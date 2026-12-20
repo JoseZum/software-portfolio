@@ -1,6 +1,6 @@
 // A single rigid board. The clock, clasps and leaves are real layers of the same object.
 // The reader paints behind it, so following a link never has to repeat the entrance.
-export function bindCover(book) {
+export function bindCover(book, prepareEdition) {
   const root = document.documentElement
   const cover = document.getElementById('front-cover')
   if (!cover || cover.hidden || !root.hasAttribute('data-bound')) return
@@ -10,24 +10,68 @@ export function bindCover(book) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const controller = new AbortController()
   const { signal } = controller
-  let settle, opening = false, requested = false, pointer
+  const sunrise = Promise.race([
+    cover.dawn,
+    new Promise(resolve => signal.addEventListener('abort', resolve, {once:true})),
+  ])
+  const measure = find('#hours-measure')
+  if (root.lang === 'es') measure.setAttribute('aria-label','Preparando el libro')
+  let last = -1
+  function advance(part) {
+    const amount = Math.floor(part * 100)
+    if (amount <= last || signal.aborted) return
+    last = amount
+    measure.setAttribute('aria-valuenow', amount)
+    measure.style.setProperty('--part', part)
+    find('.hours-amount').textContent = amount + '%'
+  }
+  const edition = prepareEdition(signal, advance)
+    .catch(error => {
+      console.warn('Could not preload the edition', error)
+      return []
+    })
+  let settle, opening = false, requested = false
   book.inert = true
-  const ready = new Promise(resolve => { settle = resolve })
-  const loaded = () => {
+  const painted = new Promise(resolve => { settle = resolve })
+  async function loaded() {
     if (signal.aborted) return
-    cover.dataset.ready = ''
+    if (!root.hasAttribute('data-lit')) {
+      // WebGL is unavailable, or the user chose ?flat. Prepare that edition
+      // behind the board too, so it never appears with missing illustrations.
+      root.dataset.flowing = ''
+      const pictures = [...book.querySelectorAll('img')]
+      for (const name of ['wood','leather','vellum-verso','vellum-recto','grain']) {
+        const img = new Image()
+        img.src = 'art/' + name + '.webp'
+        pictures.push(img)
+      }
+      await Promise.allSettled([document.fonts.ready, ...pictures.map(img => img.decode())])
+    }
     settle()
   }
-  // A failed material must not trap the visitor behind the board.
-  const safety = setTimeout(loaded, 9000)
+  // The sky can stay in motion for as long as a connection needs. A clock
+  // deadline cannot tell us whether the driver has rendered both leaves.
+  const ready = Promise.all([root.binding, cover.dawn, painted, edition]).then(async ([binding]) => {
+    if (signal.aborted) return
+    advance(1)
+    if (binding[0]) root.dataset.tooled = binding[0].src.includes('/phone/') ? 'small' : 'full'
+    root.dataset.bound = 'board'
+    const dock = find('.hours-clock').getAnimations().filter(a => a.animationName === 'hours-dock')
+    await Promise.allSettled(dock.map(a => a.finished))
+    if (signal.aborted) return
+    cover.dataset.ready = ''
+  })
   function finish(skip) {
     if (signal.aborted) return
-    clearTimeout(safety)
     controller.abort()
     settle()
     const keyboard = button === document.activeElement && button.matches(':focus-visible')
     delete root.dataset.bound
     delete root.dataset.tooled
+    delete root.dataset.signet
+    delete root.dataset.flowing
+    delete root.sky
+    delete root.binding
     book.inert = false
     for (const canvas of cover.querySelectorAll('canvas')) canvas.width = 0
     cover.remove()
@@ -59,14 +103,6 @@ export function bindCover(book) {
     if (requested || signal.aborted) return
     requested = true
     cover.dataset.requested = ''
-    if (!motion.matches) {
-      // On an early tap, tuck the dial into place without holding up the opening.
-      const active = cover.getAnimations({ subtree: true }).filter(a => a.playState === 'running' && a.animationName === 'hours-dock')
-      for (const a of cover.getAnimations({ subtree: true })) {
-        if (a.animationName?.startsWith('hours-') && a.playState === 'running') a.updatePlaybackRate(10)
-      }
-      if (active.length) await Promise.allSettled(active.map(a=>a.finished))
-    }
     await ready
     if (signal.aborted) return
     opening = true
@@ -93,7 +129,7 @@ export function bindCover(book) {
     swing('.hours-lining', [{visibility:'hidden'}, {visibility:'hidden', offset:.5}, {visibility:'visible'}])
     animate(find('.hours-lining'), [{filter:'brightness(.45)'},{filter:'brightness(1)'}], 485, 370)
     animate(find('.hours-pile canvas'), [{opacity:1}], 180)
-    const end = animate(cover, [{opacity:1}, {opacity:0}], 135, 875)
+    const end = animate(cover, [{opacity:1}, {opacity:0}], 245, 794, 'ease-in-out')
     await end.finished.catch(()=>{})
     finish()
   }
@@ -103,20 +139,12 @@ export function bindCover(book) {
   })
   cover.addEventListener('click', open, {signal})
   cover.addEventListener('pointermove', e => {
-    if (requested || motion.matches || e.pointerType !== 'mouse') return
+    if (requested || motion.matches || root.dataset.bound !== 'board' || e.pointerType !== 'mouse') return
     const x = e.clientX / innerWidth - .5
     const y = e.clientY / innerHeight - .5
     seat.style.setProperty('--lean', x * 5 + 'deg')
     seat.style.setProperty('--tip', 10 - y * 5 + 'deg')
-    seat.style.setProperty('--lamp', 50 - x * 77 + y * 10 + '%')
   }, {signal, passive: true})
-  cover.addEventListener('pointerdown', e => {
-    pointer = e.isPrimary ? [e.clientX, e.clientY] : null
-  }, {signal})
-  cover.addEventListener('pointerup', e => {
-    if (pointer && pointer[0]-e.clientX > Math.max(innerWidth*.07, Math.abs(e.clientY-pointer[1])*1.25)) open()
-    pointer = null
-  }, {signal})
   window.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || !['ArrowLeft','ArrowRight','Enter',' ','Home','End','Escape'].includes(e.key)) return
     e.preventDefault()
@@ -125,5 +153,10 @@ export function bindCover(book) {
   }, {capture:true, signal})
   window.addEventListener('hashchange', () => finish(true), {signal})
   if (cover.hasAttribute('data-requested')) open()
-  return { loaded, imprint }
+  function progress(count, total) {
+    advance(.64 + .35 * count / total)
+    cover.dataset.printed = count
+    cover.dataset.total = total
+  }
+  return { loaded, imprint, edition, signal, progress, sunrise }
 }

@@ -39,8 +39,12 @@ const follow = (name) => {
 follow('reader.js')
 const html = fs.readFileSync(path.join(dest, 'index.html'), 'utf8')
 fs.rmSync(path.join(dest, 'index.html'))
+// The first engraving, and everything needed to present it, travel in the first
+// response. A cold connection must not wait for a stylesheet behind the scans.
 const head = html.replace('<meta charset="utf-8" />', `$&<base href="/medieval/${build}/" />`)
-  .replace('</title>', '$&' + [...modules].map((m) => `\n    <link rel="modulepreload" href="${m}" />`).join(''))
+  .replace(/<link rel="stylesheet" href="(codex|hours)\.css" \/>/g, (_, name) =>
+    `<style id="${name}-sheet">${fs.readFileSync(path.join(dest,name+'.css'),'utf8')}</style>`)
+  .replace('</title>', '$&' + [...modules].map((m) => `\n    <link rel="modulepreload" fetchpriority="low" href="${m}" />`).join(''))
 if (!head.includes(`/medieval/${build}/`) || !head.includes('modulepreload')) throw Error('index.html no longer has the expected <meta charset> and <title>')
 fs.writeFileSync(page, head)
 

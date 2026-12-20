@@ -214,7 +214,7 @@ in float vZ;
 // skin it was written on. One grain runs under both, as it did on the canvas, in gamma space.
 uniform sampler2D uColF, uHgtF, uMatF, uColB, uHgtB, uMatB, uSkinF, uSkinB, uGrain;
 uniform vec2 uSize, uTexel, uGrainScale;
-uniform float uFlipF, uRelief, uShow;
+uniform float uFlipF, uRelief, uShow, uPacked;
 ${MARKER}
 ${LIGHT}
 ${DECKLE}
@@ -230,7 +230,8 @@ float overlay(float b, float s) { return mix(2. * b * s, 1. - 2. * (1. - b) * (1
 float grainAt(vec2 uv, vec2 dx, vec2 dy) { return textureGrad(uGrain, uv * uGrainScale, dx * uGrainScale, dy * uGrainScale).r; }
 float heightAt(sampler2D hgt, vec2 uv, vec2 dx, vec2 dy) {
   float grain = grainAt(uv, dx, dy);
-  float h = max(.2008 + .6 * grain, textureGrad(hgt, uv, dx, dy).r);
+  vec4 sampleHeight = textureGrad(hgt, uv, dx, dy);
+  float h = max(.2008 + .6 * grain, mix(sampleHeight.r, sampleHeight.a, uPacked));
   return mix(h, overlay(h, grain), .26);
 }
 // A quill skips over the hair side: ink, bole and leaf move together, in the face's own space.
@@ -508,12 +509,13 @@ const STAGE_VS = `#version 300 es
 void main() { gl_Position = vec4(vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2.0 - 1.0, 0.0, 1.0); }`
 const STAGE_FS = `#version 300 es
 precision highp float;
-uniform highp sampler2D uBand;
+uniform highp sampler2D uBand, uRelief;
 uniform int uTop;
 out vec4 color;
 void main() {
-  vec4 c = texelFetch(uBand, ivec2(gl_FragCoord.x, int(gl_FragCoord.y) - uTop), 0);
-  color = vec4(mix(c.rgb / 12.92, pow((c.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, c.rgb)), c.a);
+  ivec2 p = ivec2(gl_FragCoord.x, int(gl_FragCoord.y) - uTop);
+  vec3 c = texelFetch(uBand, p, 0).rgb;
+  color = vec4(mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)), texelFetch(uRelief,p,0).r);
 }`
 
 // Column-major 4x4 helpers.
@@ -601,6 +603,7 @@ const ANIMATED = {
 // phone its own width back, so the flat codex stacks its leaves at a readable size.
 export function flatten() {
   const root = document.documentElement
+  document.getElementById('chapter-rose')?.remove()
   if (!root.hasAttribute('data-phone')) return
   delete root.dataset.phone
   document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1'
@@ -615,6 +618,10 @@ export function startBook(env) {
     return null
   }
   const phone = document.documentElement.hasAttribute('data-phone')
+  // Only a visit through the binding can wait for the entire edition. A direct
+  // chapter link and the editor still open immediately and work ahead locally.
+  const complete = !!env.cover
+  let gathering = complete
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl2', { antialias: !phone, alpha: false, powerPreference: 'high-performance' })
   if (!gl) return flatten(), null
@@ -711,11 +718,20 @@ export function startBook(env) {
   }
   const levels = (w, h) => Math.floor(Math.log2(Math.max(w, h))) + 1
 
-  // On the web each material first arrives as a quarter-size copy from art/lite, so the book opens
-  // within the bytes of its first opening. The full scans start once that opening is on screen and
-  // replace the copies between turns. Offline copies already hold every picture.
+  // A phone gets one set of textures at reading density. No second set of large
+  // uploads to interrupt the first swipe. The desktop refines its scans when idle.
   const sharpen = []
   const liteFirst = !globalThis.codexResources
+  let transfers = Promise.resolve()
+  function betweenFrames(send) {
+    // Decodes may finish together on cached visits. Give the compositor a
+    // presentation between texture uploads, including mipmap generation.
+    const job = transfers.then(() => new Promise(requestAnimationFrame)).then(() => {
+      if (!lost) send()
+    })
+    transfers = job.catch(() => {})
+    return job
+  }
   function imageTexture(src, { format = 'srgb', wrap = gl.REPEAT } = {}) {
     const t = gl.createTexture()
     t.size = [1, 1]
@@ -741,7 +757,12 @@ export function startBook(env) {
     const full = () => fetching ||= load(src).then((img) => {
       t.sharp = true
       // A leaf in motion keeps its frames: the sharper scan waits for it to land.
-      const apply = () => (turn || drag || busyReading() ? setTimeout(apply, 250) : upload(img))
+      const apply = () => {
+        if (lost) return
+        if (turn || drag || busyReading()) return setTimeout(apply, 250)
+        upload(img)
+      }
+      if (liteFirst) return betweenFrames(apply)
       apply()
     }, error => {
       // Leaving the book can cancel an outstanding decode. A failed material
@@ -749,7 +770,11 @@ export function startBook(env) {
       if (document.visibilityState !== 'hidden') console.warn('Could not load', src, error)
     })
     if (!liteFirst) t.ready = full()
-    else {
+    else if (phone) {
+      t.ready = load(src.replace(/^art\//, 'art/phone/'))
+        .catch(() => load(src.replace(/^art\//, 'art/lite/')))
+        .then(img => betweenFrames(() => { upload(img); t.sharp = true }), () => {})
+    } else {
       t.ready = load(src.replace(/^art\//, 'art/lite/')).then((img) => t.sharp || upload(img), full)
       sharpen.push(full)
     }
@@ -973,6 +998,37 @@ export function startBook(env) {
   // A phone held upright frames a single leaf: the zoom and centre that fit one, and which one.
   const leafFit = { x: 0, zoom: 0 }
   const leafView = { side: -1, mode: 'leaf' } // 'leaf', 'whole' opening, or 'free' after a pinch
+  // The URL may be a chapter ahead of the rendered HTML while its map or observations
+  // arrive. Count the next tap from the requested leaf, even during that wait.
+  let requestedLeaf = null
+  function followLeaf() {
+    const target = requestedLeaf
+    if (!target || target.sent) return
+    if (target.chapter === env.chapter() && !target.replace) {
+      leafView.side = target.side
+      requestedLeaf = null
+    } else if (!turn) {
+      // A second fold starts only once the first has landed. More taps can still
+      // adjust the destination or reverse it before the next fold starts.
+      target.sent = true
+      env.go(target.chapter)
+    }
+  }
+  function advance(dir) {
+    const single = upright() && leafView.mode === 'leaf'
+    let chapter = requestedLeaf?.chapter ?? env.chapter()
+    let side = requestedLeaf?.side ?? leafView.side
+    if (single && side !== dir) side = dir
+    else {
+      chapter += dir
+      side = -dir
+    }
+    if (chapter < 0 || chapter >= env.count) return
+    if (requestedLeaf?.chapter === chapter) requestedLeaf.side = side
+    else requestedLeaf = { chapter, side, replace: !!requestedLeaf?.sent }
+    followLeaf()
+    wake()
+  }
   let handling = false, slide = 0
   const busyReading = () => phone && (handling || Math.abs(view.zoom - view.tzoom) > .002 ||
     Math.hypot(view.focus[0] - view.tfocus[0], view.focus[1] - view.tfocus[1]) > .5)
@@ -1057,13 +1113,19 @@ export function startBook(env) {
   const scratches = new Map()
   function newLeafTex(W, H, side) {
     const hw = Math.ceil(W / 2), hh = Math.ceil(H / 2)
-    return { W, H, side, albedo: texture(W, H, gl.SRGB8_ALPHA8, levels(W, H)), height: texture(W, H, gl.R8, levels(W, H)), mat: texture(hw, hh, gl.R8, levels(hw, hh)) }
+    // The ink lies on opaque white. Store its relief in the unused linear
+    // alpha channel: one fewer full-size texture and mip chain for every leaf.
+    initStage()
+    return { W, H, side, albedo: texture(W, H, gl.SRGB8_ALPHA8, levels(W, H)),
+      height: stageProg ? null : texture(W, H, gl.R8, levels(W, H)),
+      mat: texture(hw, hh, gl.R8, levels(hw, hh)) }
   }
   function freeLeafTex(t) {
     if (t) for (const k of ['albedo', 'height', 'mat']) gl.deleteTexture(t[k])
   }
   function mipmaps(tex) {
     for (const k of ['albedo', 'height', 'mat']) {
+      if (!tex[k]) continue
       gl.bindTexture(gl.TEXTURE_2D, tex[k])
       gl.generateMipmap(gl.TEXTURE_2D)
     }
@@ -1074,10 +1136,11 @@ export function startBook(env) {
   const STAGE_ROWS = 192
   const stages = new Map()
   let stageProg, stageFB, stageVAO
-  function putSRGB(t, x, y, w, h, src) {
+  function initStage() {
     if (stageProg === undefined) {
       if (gl.getProgramParameter(stagePass, gl.LINK_STATUS)) {
-        stageProg = { p: stagePass, u: { uBand: gl.getUniformLocation(stagePass, 'uBand'), uTop: gl.getUniformLocation(stagePass, 'uTop') } }
+        stageProg = { p: stagePass, u: { uBand: gl.getUniformLocation(stagePass, 'uBand'),
+          uRelief: gl.getUniformLocation(stagePass,'uRelief'), uTop: gl.getUniformLocation(stagePass, 'uTop') } }
         stageFB = gl.createFramebuffer()
         stageVAO = gl.createVertexArray()
       } else {
@@ -1085,6 +1148,8 @@ export function startBook(env) {
         stageProg = null
       }
     }
+  }
+  function putSRGB(t, x, y, w, h, src, height) {
     gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x)
     if (!stageProg) {
       gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y)
@@ -1092,17 +1157,19 @@ export function startBook(env) {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, src)
       return
     }
-    let band = stages.get(src.width)
+    // WebKit can copy the entire source canvas for every partial upload. The
+    // full edition has a single page size, so reuse one pair of staging buffers.
+    const step = gathering ? src.height : STAGE_ROWS
+    const key = src.width + 'x' + step
+    let band = stages.get(key)
     if (!band) {
       if (stages.size > 1) {
         const [width, old] = stages.entries().next().value
-        gl.deleteTexture(old)
+        for (const t of old) gl.deleteTexture(t)
         stages.delete(width)
       }
-      band = gl.createTexture()
-      gl.bindTexture(gl.TEXTURE_2D, band)
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, src.width, STAGE_ROWS)
-      stages.set(src.width, band)
+      band = [0,1].map(() => texture(src.width, step, gl.RGBA8, 1))
+      stages.set(key, band)
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, stageFB)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0)
@@ -1111,13 +1178,16 @@ export function startBook(env) {
     gl.bindVertexArray(stageVAO)
     gl.disable(gl.DEPTH_TEST)
     gl.enable(gl.SCISSOR_TEST)
-    gl.activeTexture(gl.TEXTURE0)
-    gl.bindTexture(gl.TEXTURE_2D, band)
     gl.uniform1i(stageProg.u.uBand, 0)
-    for (let top = y; top < y + h; top += STAGE_ROWS) {
-      const rows = Math.min(STAGE_ROWS, y + h - top)
+    gl.uniform1i(stageProg.u.uRelief, 1)
+    for (let top = y; top < y + h; top += step) {
+      const rows = Math.min(step, y + h - top)
       gl.pixelStorei(gl.UNPACK_SKIP_ROWS, top)
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, 0, w, rows, gl.RGBA, gl.UNSIGNED_BYTE, src)
+      for (let i=0; i<2; i++) {
+        gl.activeTexture(gl.TEXTURE0 + i)
+        gl.bindTexture(gl.TEXTURE_2D, band[i])
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, x, 0, w, rows, gl.RGBA, gl.UNSIGNED_BYTE, i ? height : src)
+      }
       gl.uniform1i(stageProg.u.uTop, top)
       gl.scissor(x, top, w, rows)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -1135,12 +1205,12 @@ export function startBook(env) {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, format, gl.UNSIGNED_BYTE, src)
       if (mips) gl.generateMipmap(gl.TEXTURE_2D)
     }
-    putSRGB(tex.albedo, x0, y0, x1 - x0, y1 - y0, scratch.albedo)
+    putSRGB(tex.albedo, x0, y0, x1 - x0, y1 - y0, scratch.albedo, scratch.height)
     if (mips) {
       gl.bindTexture(gl.TEXTURE_2D, tex.albedo)
       gl.generateMipmap(gl.TEXTURE_2D)
     }
-    put(tex.height, x0, y0, x1 - x0, y1 - y0, gl.RED, scratch.height)
+    if (tex.height) put(tex.height, x0, y0, x1 - x0, y1 - y0, gl.RED, scratch.height)
     const h0 = Math.floor(x0 / 2), v0 = Math.floor(y0 / 2)
     const h1 = Math.min(scratch.mat.width, Math.ceil(x1 / 2)), v1 = Math.min(scratch.mat.height, Math.ceil(y1 / 2))
     put(tex.mat, h0, v0, h1 - h0, v1 - v0, gl.RED, scratch.mat)
@@ -1149,8 +1219,12 @@ export function startBook(env) {
   }
   // Pressed neighbours are mostly seen as they turn. The open spread is read up close under the
   // light, so it is painted half as fine again: 2688 texels a leaf on a 1080p screen at 125%.
-  // On phones the press and the open book share a resolution. A turn never needs a second bake.
-  const texWidth = (close = false) => phone ? 1536 :
+  // Keep every face, including the alternate project sheets, in video memory.
+  // The phone camera draws at most 975 screen pixels across the book. Size
+  // the sheets to that camera instead of allocating 34 zoomed desktop leaves.
+  const boundWidth = phone ? (navigator.deviceMemory <= 2 ? 832 : 1024) :
+    (navigator.deviceMemory <= 4 ? 1216 : 1472)
+  const texWidth = (close = false) => complete ? boundWidth : phone ? 1536 :
     clamp(Math.round((L.pw * Math.min(2, ratio()) * (close ? 4 : 2.65)) / 64) * 64, 1408, close ? 3072 : 2048)
   function scratchFor(page) {
     const key = page.W + 'x' + page.H
@@ -1182,6 +1256,16 @@ export function startBook(env) {
   const BAND = 192
   async function bakeSoon(page, side, still, urgent = () => false) {
     const tex = newLeafTex(page.W, page.H, side)
+    if (gathering && still() && !lost) {
+      const scratch = scratchFor(page)
+      const rect = draw(page, scratch)
+      await breath()
+      if (!still() || lost) return freeLeafTex(tex), null
+      upload(tex, rect, scratch)
+      imprint(page, side, scratch)
+      await new Promise(requestAnimationFrame)
+      return tex
+    }
     for (let y = 0; y < page.H; y += BAND) {
       while ((turn || drag || busyReading()) && !urgent() && still() && !lost) await new Promise(requestAnimationFrame)
       if (!still() || lost) return freeLeafTex(tex), null
@@ -1198,7 +1282,8 @@ export function startBook(env) {
   }
 
   // A spread is one opening: { chapter, lang, verso, recto, pages }.
-  const cache = new Map() // chapter -> spread, in the current language
+  const cache = new Map() // chapter, or chapter/work -> spread, in the current language
+  const cacheKey = (chapter, key) => complete && key ? chapter + '/' + key : chapter
   const pending = new Map()
   let open = null // the spread lying open
   let blank = null
@@ -1212,14 +1297,15 @@ export function startBook(env) {
   function prune() {
     const c = env.chapter()
     for (const [ch, s] of cache)
-      if (Math.abs(ch - c) > 1 || s.lang !== root.lang) {
+      if ((!complete && Math.abs(ch - c) > 1) || s.lang !== root.lang) {
         cache.delete(ch)
         freeSpread(s)
       }
   }
   function remember(s) {
-    const old = cache.get(s.chapter)
-    cache.set(s.chapter, s)
+    const key = cacheKey(s.chapter, s.key)
+    const old = cache.get(key)
+    cache.set(key, s)
     if (old && old !== s) freeSpread(old)
   }
 
@@ -1278,25 +1364,34 @@ export function startBook(env) {
   pressHost.style.cssText = 'position:fixed;left:-400vw;top:0;width:100vw;height:100vh;visibility:hidden;pointer-events:none;contain:strict'
   document.body.append(pressHost)
   const press = pressHost.attachShadow({ mode: 'closed' })
-  const link = document.createElement('link')
-  link.rel = 'stylesheet'
-  link.href = asset('codex.css')
-  const pressReady = new Promise((r) => (link.onload = link.onerror = r))
+  const sheet = document.getElementById('codex-sheet')
+  const link = sheet ? sheet.cloneNode(true) : document.createElement('link')
+  const pressReady = sheet ? Promise.resolve() : new Promise(r => {
+    link.rel = 'stylesheet'
+    link.onload = link.onerror = r
+    link.href = asset('codex.css')
+  })
   const flat = document.createElement('style')
   // collect() skips the skin, grain and bookmark, so the press does not even lay them out or fetch their scans.
   flat.textContent = '#book{position:absolute;left:0;top:0;margin:0}#book,.leaf{transform:none!important}.vellum,.grain,.bookmark{display:none!important}'
+  if (phone) flat.textContent += '#book{width:920px}'
   const pressBook = document.createElement('main')
   pressBook.id = 'book'
   press.append(link, flat, pressBook)
   let pressing = Promise.resolve()
-  function paintPress(chapter, revision) {
+  function paintPress(chapter, revision, key = '') {
     const job = pressing.then(async () => {
-      const relevant = () => revision === version && wide.matches && !lost && chapter < env.count && Math.abs(chapter - env.chapter()) <= 1
+      const relevant = () => revision === version && wide.matches && !lost && chapter < env.count &&
+        (gathering ? !env.cover.signal.aborted : complete || Math.abs(chapter - env.chapter()) <= 1)
       // Share the frames with touch input. Stop work on a neighbour once it is out of reach.
       const pause = async () => {
-        if (!phone) return
+        // While bound, the two uploads already wait for presentation. Yield
+        // a task for layout and decoding without requiring five extra paints
+        // of the sky per opening on slow compositors.
+        if (gathering) return breath()
+        if (!phone && !complete) return
         do { await new Promise(requestAnimationFrame) }
-        while (relevant() && (turn || busyReading()) && chapter !== env.chapter())
+        while (relevant() && (turn || drag || busyReading()) && chapter !== env.chapter())
       }
       await pressReady
       if (!relevant()) return null
@@ -1304,12 +1399,12 @@ export function startBook(env) {
       await env.ready?.(chapter)
       await pause()
       if (!relevant()) return null
-      const { spreadHTML, toolsHTML, name } = env.markup(chapter)
+      const { toolsHTML, name } = env.markup(chapter)
       const want = root.lang, edition = book.dataset.reading
       pressBook.dataset.chapter = name
       pressBook.dataset.reading = book.dataset.reading
-      pressBook.innerHTML = `<div id="spread">${spreadHTML}</div><aside id="tools">${toolsHTML}</aside>`
-      env.decorate(pressBook.querySelector('#spread'))
+      pressBook.innerHTML = `<div id="spread"></div><aside id="tools">${toolsHTML}</aside>`
+      env.putOpening(pressBook.querySelector('#spread'), chapter, key)
       env.instrument(pressBook)()
       await settled(pressBook)
       await pause()
@@ -1331,38 +1426,92 @@ export function startBook(env) {
       const verso = await bakeSoon(pages[0], 'verso', relevant, asked)
       const recto = verso && await bakeSoon(pages[1], 'recto', relevant, asked)
       if (!recto) return freeLeafTex(verso), null
-      return { chapter, key: '', lang: want, edition, pages: { verso: pages[0], recto: pages[1] }, verso, recto }
+      return { chapter, key, lang: want, edition, pages: { verso: pages[0], recto: pages[1] }, verso, recto }
     })
     pressing = job.catch(() => {})
     return job
   }
   let version = 0
-  function neighbour(ch) {
+  async function prepareBook() {
+    const { edition, signal } = env.cover
+    const routes = await edition
+    // The live opening is on the desk already. Each other pair is measured
+    // in the same layout and painted at exactly its final reading density.
+    const active = () => !lost && !signal.aborted && wide.matches
+    while (active()) {
+      const revision = version
+      for (const [i, {chapter, key}] of routes.entries()) {
+        if (!active() || revision !== version) break
+        const id = cacheKey(chapter, key)
+        if (!cache.has(id)) {
+          const pair = await paintPress(chapter, revision, key)
+          if (!active() || revision !== version) { freeSpread(pair); break }
+          if (!pair) throw Error('Incomplete opening ' + id)
+          remember(pair)
+        }
+        env.cover.progress(i + 1, routes.length)
+      }
+      if (revision === version) break
+    }
+    if (!active()) return
+    // Wait for the driver to finish the last upload, without blocking the paper
+    // animation on a synchronous readback or gl.finish().
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (fence) {
+      gl.flush()
+      while (active() && gl.clientWaitSync(fence,0,0) === gl.TIMEOUT_EXPIRED) await new Promise(requestAnimationFrame)
+      gl.deleteSync(fence)
+    }
+  }
+  function neighbour(ch, key = '') {
     if (editing() || ch < 0 || ch >= env.count) return null
-    const have = cache.get(ch)
-    if (have && !have.key && have.lang === root.lang) return Promise.resolve(have)
-    if (!pending.has(ch)) {
+    const id = cacheKey(ch, key)
+    const have = cache.get(id)
+    if (have && have.key === key && have.lang === root.lang) return Promise.resolve(have)
+    if (!pending.has(id)) {
       const revision = version
       pending.set(
-        ch,
-        paintPress(ch, revision).catch(error => {
+        id,
+        paintPress(ch, revision, key).catch(error => {
           console.warn('Could not prepare neighbouring pages', error)
           return null
         }).then((s) => {
           if (revision !== version) return freeSpread(s), null
-          pending.delete(ch)
+          pending.delete(id)
           if (!s) return null
-          if (!wide.matches || lost || Math.abs(ch-env.chapter())>1 || s.lang !== root.lang || s.edition !== book.dataset.reading || open?.chapter === ch) return freeSpread(s), null
+          if (!wide.matches || lost || (!complete && Math.abs(ch-env.chapter())>1) ||
+              s.lang !== root.lang || s.edition !== book.dataset.reading ||
+              (open?.chapter === ch && open.key === key)) return freeSpread(s), null
           remember(s)
           wake()
           return s
         }),
       )
     }
-    return pending.get(ch)
+    return pending.get(id)
+  }
+  // A change of language, script or desk size invalidates the printed text.
+  // Reuse the loaded artwork. Refill the book from the reader's current
+  // position, always yielding to a moving leaf and any new destination.
+  let refilling = -1
+  async function refill(revision) {
+    const todo = [...await env.cover.edition]
+    while (todo.length && revision === version && wide.matches && !lost) {
+      await new Promise(resolve => idle(resolve, {timeout: 400}))
+      if (revision !== version || !wide.matches || lost) return
+      if (turn || drag || painting || busyReading()) continue
+      const distance = route => Math.abs(route.chapter - env.chapter()) + (route.key ? env.count : 0)
+      todo.sort((a,b) => distance(a) - distance(b))
+      const {chapter,key} = todo.shift()
+      if (!cache.has(cacheKey(chapter,key))) await neighbour(chapter,key)
+    }
   }
   function prefetch() {
-    if (editing()) return
+    if (editing() || gathering) return
+    if (complete && version > 0 && refilling !== version) {
+      refilling = version
+      refill(version)
+    }
     const c = env.chapter()
     // On a phone the press yields between leaves and while the camera is moving.
     const schedule = phone ? idle : later
@@ -1567,6 +1716,7 @@ export function startBook(env) {
       selfNav = { spread: t.to }
       env.go(t.target)
     }
+    if (phone && requestedLeaf) followLeaf()
     wake()
   }
   function settle(to, from) {
@@ -1583,6 +1733,8 @@ export function startBook(env) {
   async function onRender(e) {
     if (!wide.matches || lost) return
     const { previous, current } = e.detail
+    const target = requestedLeaf?.sent && requestedLeaf.chapter === current ? requestedLeaf : null
+    requestedLeaf = null
     // The new spread already includes these synchronous changes. Repainting them on landing
     // would collect and upload both pages a second time, often in the middle of the next swipe.
     inkObserver.takeRecords()
@@ -1618,7 +1770,7 @@ export function startBook(env) {
       const slug = location.hash.slice(1).split('/')[0]
       const detail = env.key() && spread.querySelector('[data-work]') && !spread.querySelector('.project-plate')
       const returning = previous === current + 1 && !env.key()
-      leafView.side = e.detail.focusRight || slug === 'contents' || detail || returning ? 1 : -1
+      leafView.side = target?.side ?? (e.detail.focusRight || slug === 'contents' || detail || returning ? 1 : -1)
       if (leafView.mode !== 'whole') leafView.mode = 'leaf'
       slide = 0
     }
@@ -1627,23 +1779,33 @@ export function startBook(env) {
       painting = null
       settle(nav.spread, open)
       // The pressed leaf stays in view until the live page is painted over it, when idle.
-      later(() => queueLive())
+      if (!complete) later(() => queueLive())
       return
     }
     const from = open
-    const turning = !editing() && from && !nav && !relang && previous >= 0 && previous !== current
+    const turning = !editing() && from && !nav && !relang && previous >= 0 && from.chapter !== current
+    // Reversing a tap while a new opening was being prepared can take us right
+    // back to the glass that is still on screen. Do not turn this leaf onto itself.
+    if (target && from?.chapter === current && !relang && from.key === env.key()) {
+      ++layoutId
+      painting = null
+      wake()
+      return
+    }
     // A neighbour pressed in advance lets the leaf start to fall the moment it is asked to.
-    let ready = turning && cache.get(current)
-    if (phone && turning && !ready && !env.key() && pending.has(current)) {
+    const destination = cacheKey(current, env.key())
+    let ready = (turning || complete) && cache.get(destination)
+    if (phone && turning && !ready && (!env.key() || complete) && pending.has(destination)) {
       const revision = ++layoutId
-      ready = await pending.get(current)
+      ready = await pending.get(destination)
       if (revision !== layoutId) return
     }
     if (ready && ready.key === env.key()) {
       ++layoutId
       painting = null
-      autoTurn(from, ready, Math.sign(current - previous))
-      if (!phone || spread.querySelector('.transit, .diagram')) dirty.add(spread)
+      if (turning) autoTurn(from, ready, Math.sign(current - from.chapter))
+      else { settle(ready, from); wake() }
+      if (!complete && (!phone || spread.querySelector('.transit, .diagram'))) dirty.add(spread)
       return
     }
     const job = (painting = paintLive(++layoutId))
@@ -1651,7 +1813,7 @@ export function startBook(env) {
     if (!fresh) return
     if (painting !== job) return freeLeafTex(fresh.verso), freeLeafTex(fresh.recto)
     painting = null
-    if (turning && open === from) autoTurn(from, fresh, Math.sign(current - previous))
+    if (turning && open === from) autoTurn(from, fresh, Math.sign(current - from.chapter))
     else settle(fresh, open)
     wake()
   }
@@ -1791,7 +1953,7 @@ export function startBook(env) {
   function startSprites() {
     clearTimeout(spriteTimer)
     if (sprite) endSprite()
-    if (phone || editing() || motion.matches || !wide.matches || lost) return
+    if (phone || gathering || editing() || motion.matches || !wide.matches || lost) return
     spriteTimer = setTimeout(playSprite, 4500 + Math.random() * 7000)
   }
   function playSprite() {
@@ -1900,7 +2062,7 @@ export function startBook(env) {
   function bindLeaf(u, tex, unit, names) {
     for (const [i, k] of ['albedo', 'height', 'mat'].entries()) {
       gl.activeTexture(gl.TEXTURE0 + unit + i)
-      gl.bindTexture(gl.TEXTURE_2D, tex[k])
+      gl.bindTexture(gl.TEXTURE_2D, tex[k] || tex.albedo)
       gl.uniform1i(u[names[i]], unit + i)
     }
   }
@@ -1920,6 +2082,7 @@ export function startBook(env) {
     gl.uniform2f(u.uTexel, 1 / front.W, 1 / front.H)
     gl.uniform1f(u.uFlipF, sheet.side > 0 ? 0 : 1)
     gl.uniform1f(u.uRelief, 1.34)
+    gl.uniform1f(u.uPacked, stageProg ? 1 : 0)
     gl.uniform1f(u.uShow, back ? show : 0)
     gl.uniform1f(u.uPull, ribbonPull)
     gl.bindVertexArray(pageVAO)
@@ -2064,22 +2227,30 @@ export function startBook(env) {
       // unveiled() lends .gl to the flat page while it measures; data-lit marks the book really open.
       root.dataset.lit = ''
       canvas.hidden = false
-      // The book is open on its quarter-size materials: now fetch the full scans behind it.
-      const scans = sharpen.splice(0)
-      if (phone) {
-        // Avoid eight simultaneous decodes and texture uploads on the first visible frame.
-        const next = () => {
-          if (lost || !scans.length) return
-          if (turn || busyReading()) return setTimeout(next, 150)
-          scans.shift()().then(() => idle(next))
+      document.getElementById('chapter-rose')?.remove()
+      const scans = sharpen.splice(0).map(full => full())
+      if (env.cover) requestAnimationFrame(async () => {
+        try {
+          await Promise.all([Promise.allSettled(scans), prepareBook()])
+        } catch (error) {
+          console.warn('Could not prepare the entire book', error)
+        } finally {
+          gathering = false
+          for (const pair of stages.values()) for (const tex of pair) gl.deleteTexture(tex)
+          stages.clear()
+          startSprites()
+          prefetch()
+          env.cover.loaded()
         }
-        idle(next)
-      } else for (const full of scans) full()
+      })
     }
     const moving = step(dt, now)
     if (phone && env.guide) {
-      const side = upright() && leafView.mode !== 'whole' ? (leafView.mode === 'free' ? Math.sign(view.focus[0]) : leafView.side) : 0
-      env.guide.edges(env.chapter() === 0 && side <= 0, env.chapter() === env.count - 1 && side >= 0)
+      const chapter = requestedLeaf?.chapter ?? env.chapter()
+      const side = upright() && leafView.mode !== 'whole' ?
+        requestedLeaf?.side ?? (leafView.mode === 'free' ? Math.sign(view.focus[0]) : leafView.side) : 0
+      env.guide.edges(chapter === 0 && side <= 0, chapter === env.count - 1 && side >= 0,
+        (requestedLeaf || !turn) ? Math.sign(chapter - open.chapter) : 0)
     }
     // One sample per device pixel, throughout: resampling to the screen softens the ink, and a
     // resolution that changes as a turn starts or ends shows as a jump in focus.
@@ -2092,7 +2263,6 @@ export function startBook(env) {
     camera()
     align()
     render()
-    if (firstFrame) env.cover?.loaded()
     if (moving || turn || drag) wake()
   }
 
@@ -2193,14 +2363,6 @@ export function startBook(env) {
     const pan = (dx, dz) => {
       view.focus = view.tfocus = [clamp(view.focus[0] + dx, -L.pw, L.pw), clamp(view.focus[1] + dz, -L.ph / 2, L.ph / 2)]
     }
-    const advance = (dir) => {
-      if (upright() && leafView.mode === 'leaf' && leafView.side !== dir) {
-        leafView.side = dir
-        return wake()
-      }
-      const to = env.chapter() + dir
-      if (to >= 0 && to < env.count) env.go(to)
-    }
     const zoomed = () => leafView.mode === 'free'
     env.guide?.connect(dir => {
       if (zoomed()) Object.assign(leafView, { mode: 'leaf', side: view.focus[0] < 0 ? -1 : 1 })
@@ -2222,7 +2384,9 @@ export function startBook(env) {
     window.addEventListener('blur', cancel)
     window.addEventListener('pagehide', cancel)
     window.addEventListener('pointercancel', cancel)
-    document.addEventListener('codex:render', cancel)
+    // The last hash may finish loading halfway through the next swipe. A touch on
+    // the sheet is still valid, even if the link under the finger has been replaced.
+    document.addEventListener('codex:render', () => { if (!fingers.size) cancel() })
     const singleTouch = (x, y, link, panning = false) => ({
       x, y, t: performance.now(), moved: 0, link, panning,
     })
@@ -2320,7 +2484,7 @@ export function startBook(env) {
           return
         }
         const edge = zone(ray(e.clientX, e.clientY))
-        if (!zoomed() && edge?.grab && !turn) return advance(edge.sheet.side)
+        if (!zoomed() && edge?.grab) return advance(edge.sheet.side)
         lastTap = { t: now, x: e.clientX, y: e.clientY, town }
         return
       }
@@ -2373,6 +2537,7 @@ export function startBook(env) {
     }
     ++layoutId
     painting = turn = drag = selfNav = null
+    document.getElementById('chapter-rose')?.remove()
     env.cover?.loaded()
     clearTimeout(spriteTimer)
     delete root.dataset.turn
@@ -2423,16 +2588,22 @@ export function startBook(env) {
     wake()
   })
   resize()
-  prepare({ ops: [] }).then(() => {
-    const W = 1024, H = Math.round((W * L.ph) / L.pw)
+  // Only the free corner drag on a desktop can expose an unprinted reverse.
+  if (!phone) prepare({ ops: [] }).then(() => {
+    // Unprinted reverses contain a flat ink/material value. The vellum and its
+    // fibres still come from the full surface maps in drawSheet().
+    const W = 32, H = Math.round((W * L.ph) / L.pw)
     const empty = { ops: [], W, H, s: 1 }
     blank = { verso: bake(empty, 'verso'), recto: bake(empty, 'recto') }
     wake()
   })
-  onRender({ detail: { previous: -1, current: env.chapter() } })
+  onRender({ detail: { previous: -1, current: env.chapter() } }).catch(error => {
+    console.warn('Could not paint the first opening', error)
+    unlight()
+  })
   const allMaterials = [wood, leather, woodGrain, woodFinish, hideFinish, skins.verso, skins.recto, grain]
   // If the full scan and its small copy both failed, keep the readable HTML.
-  Promise.all(allMaterials.map(t => t.ready)).then(() => {
+  Promise.allSettled(allMaterials.map(t => t.ready)).then(() => {
     if (!lost && allMaterials.some(t => !t.loaded && !t.sharp)) unlight()
   })
   window.__codex = { get open() { return open }, gl, sheets, L, pointer, view, leafFit, leafView, get ribbonPull() { return ribbonPull }, get turn() { return turn },

@@ -54,8 +54,10 @@ const needs = (o) => {
   return load && !loaded.has(load) ? fetchData(load) : null
 }
 const later = () => (window.requestIdleCallback || setTimeout)(() => [loadEmblems, loadObservations].forEach(fetchData))
-if (document.readyState === 'complete') later()
-else addEventListener('load', later, { once: true })
+if (!document.documentElement.hasAttribute('data-bound')) {
+  if (document.readyState === 'complete') later()
+  else addEventListener('load', later, { once: true })
+}
 if (edition || composing || document.documentElement.hasAttribute('data-atlas')) {
   await Promise.all([fetchData(loadEmblems), fetchData(loadObservations)])
 }
@@ -92,6 +94,72 @@ function toolsMarkup(chapter) {
     </div>`
 }
 
+// Use the very same leaves for decoding, measuring and reading. Re-parsing
+// the markup would request the miniatures again with an empty HTTP cache,
+// and a fresh copy would forget the reader's chosen route through a map.
+const leaves = new Map()
+const slugKey = (chapter, key) => chapter + '/' + (key || '')
+function putOpening(el, chapter, key) {
+  const original = leaves.get(slugKey(chapter, key))
+  if (original?.lang === lang && !(el !== spread && original.nodes[0].parentNode === spread)) {
+    // The flowing desktop reader temporarily moves its old pages onto a
+    // curl. Only the lit reader can reuse both nodes without cloning.
+    if (el === spread && !document.documentElement.hasAttribute('data-lit')) {
+      el.replaceChildren(...original.nodes.map(node => node.cloneNode(true)))
+    } else {
+      el.replaceChildren(...original.nodes)
+      if (original.decorated) return
+      original.decorated = true
+    }
+  } else {
+    el.innerHTML = openingHTML(openings,chapter,key,t,chapters)
+    if (original && original.lang !== lang)
+      leaves.set(slugKey(chapter,key), {lang, nodes:[...el.children], decorated:true})
+  }
+  decorateOpening(el)
+}
+async function prepareEdition(signal, progress) {
+  await document.documentElement.sky
+  if (signal.aborted) return []
+  // Reflect completed work even before the last illustration URLs are known.
+  // The stars and sky have already arrived. The plates are counted separately.
+  progress(.06)
+  function track(tasks, from, to) {
+    let done = 0
+    return Promise.all(tasks.map(task => task.then(() => progress(from + (to - from) * ++done / tasks.length))))
+  }
+  const types = [...document.fonts].map(face => face.load().catch(() => null))
+  const support = track([document.documentElement.binding, ...types,
+    fetchData(loadEmblems), fetchData(loadObservations)], .06, .24)
+  const assets = new Map()
+  function picture(src, element) {
+    if (assets.has(src) || !src || src.startsWith('data:')) return
+    const image = element || new Image()
+    if (!element) image.src = src
+    assets.set(src, image.decode().then(() => image, () => null))
+  }
+  // The help hand and pop-up notes are outside the spread.
+  picture(asset('art/exo-hand.webp'))
+  picture(document.documentElement.hasAttribute('data-phone') ? 'art/phone/vellum-recto.webp' : 'art/vellum-recto.webp')
+  const routes = openings.map((_, chapter) => ({chapter, key:''}))
+  for (const {chapter, key} of routes) {
+    if (signal.aborted) return []
+    const wait = needs(openings[chapter])
+    if (wait) await wait
+    const el = chapter === 0 ? spread : document.createElement('div')
+    if (el !== spread) el.innerHTML = openingHTML(openings,chapter,key,t,chapters)
+    leaves.set(slugKey(chapter, key), {lang, nodes:[...el.children], decorated:el === spread})
+    for (const img of el.querySelectorAll('img')) picture(img.getAttribute('src'), img)
+    if (!key) for (const link of el.querySelectorAll('.works a[href]')) {
+      const work = link.getAttribute('href').split('/')[1]
+      if (work) routes.push({chapter,key:work})
+    }
+    await new Promise(requestAnimationFrame)
+  }
+  await Promise.all([support, track([...assets.values()], .24, .64)])
+  return routes
+}
+
 function render() {
   endTurn()
   stopInstrument?.()
@@ -101,9 +169,8 @@ function render() {
   document.title = `${name} · José Fabián Zumbado Ruiz`
   book.dataset.chapter = opening.chapter?.id || 'index'
   book.dataset.opening = opening.slug
-  spread.innerHTML = openingHTML(openings,current,location.hash.split('/')[1],t,chapters)
+  putOpening(spread,current,location.hash.split('/')[1])
   tools.innerHTML = toolsMarkup(current)
-  decorateOpening(spread)
   announce.textContent = name
   stopInstrument = instruments(spread)
 }
@@ -199,18 +266,18 @@ tools.addEventListener('click', (e) => {
     button.setAttribute('aria-pressed', String(sound))
   }
 })
-window.addEventListener('hashchange', openHash)
+window.addEventListener('hashchange', e => {
+  // Two quick touches can replace the URL before the first hashchange is delivered.
+  if (e.newURL === location.href) openHash()
+})
 await openHash()
 book.querySelector('.fallback').remove()
-const cover = bindCover(book)
+const cover = bindCover(book, prepareEdition)
 const guide = readingGuide(t, arrow)
-// Give the paper mechanism a composited frame before the driver wakes up.
-if (cover) await new Promise(resolve => {
-  const start = () => requestAnimationFrame(() => requestAnimationFrame(resolve))
-  // The cuts decode in parallel. On a slow network keep preparing the reader.
-  if (document.documentElement.dataset.bound === 'dusk') setTimeout(start, 100)
-  else start()
-})
+// Fetch and decode during the sunrise. Driver startup and shader compilation
+// can block for hundreds of milliseconds, so reserve the moving cutouts'
+// first act for the compositor before starting WebGL.
+if (cover) await cover.sunrise
 // The lit, three-dimensional book on wide screens; the flat codex remains everywhere else.
 try {
   const renderer = startBook({
@@ -219,14 +286,13 @@ try {
     book,
     spread,
     tools,
-    decorate: decorateOpening,
+    putOpening,
     get count() { return openings.length },
     chapter: () => current,
     ready: (chapter) => needs(openings[chapter]),
     key: () => location.hash.split('/')[1] || '',
     go: (chapter) => (location.hash = slugAt(chapter)),
     markup: (chapter) => ({
-      spreadHTML: openingHTML(openings,chapter,'',t,chapters),
       toolsHTML: toolsMarkup(chapter),
       name: openings[chapter].chapter?.id || 'index',
     }),
