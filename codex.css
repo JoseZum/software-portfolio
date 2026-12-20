@@ -2221,6 +2221,10 @@ a.addition { color: var(--rubric); text-decoration: underline; text-underline-of
 /* index.html lays a phone out like the desk, and the lit book takes every touch itself.
    The two dialogs outside the book keep the size they have on the phone's own layout. */
 html[data-phone] { overflow: hidden; touch-action: none; overscroll-behavior: none; background-image: none; }
+/* An iPhone enlarges text laid out wider than its screen, and Chrome for iOS sets the system text size
+   on body as -webkit-text-size-adjust. The lit book paints each leaf from its measured layout, so the
+   enlarged text spills over borders and pictures. Pinching the book is how a phone reads closer. */
+html[data-phone], html[data-phone] body { -webkit-text-size-adjust: none !important; text-size-adjust: none !important; }
 /* Until the lit book opens, a phone shows a cover rather than a desk at 0.4 times its size, and the
    flat skin, grain, binding and desk under it stay unfetched: the 3D book draws its own. */
 html[data-phone]:not([data-lit]) { --leather: #3a1c0f; }

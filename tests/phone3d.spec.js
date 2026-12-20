@@ -156,6 +156,15 @@ test('The map link frames the chart directly and shields do not turn the page', 
   await expect(page.locator('#detail h2')).toHaveText('UFC Picks')
 })
 
+// Only a real iPhone enlarges the text. Chrome for iOS asks for it on body, as here; the leaves keep their set size.
+test('The painted leaves keep their type size whatever text size the phone asks for', async ({ page }) => {
+  await page.goto('/#systems')
+  await page.evaluate(() => { document.body.style.webkitTextSizeAdjust = '130%' })
+  await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'))
+  // Chrome reports none as 100%.
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('#spread p')).webkitTextSizeAdjust)).toMatch(/^(none|100%)$/)
+})
+
 test('?flat keeps the flowing codex on a phone', async ({ page }) => {
   await page.goto('/?flat#projects')
   await expect(page.locator('#book')).toHaveAttribute('data-chapter', 'projects')
