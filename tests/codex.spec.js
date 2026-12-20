@@ -22,7 +22,7 @@ test.afterEach(async ({ page }) => expect(errors.get(page)).toEqual([]))
 const leaf = (page, id) => expect(page.locator('#book')).toHaveAttribute('data-chapter', id)
 
 test('Illustrated index, keyboard, history and language', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#index')
   await expect(page.locator('#spread h1')).toHaveText('José Fabián Zumbado Ruiz')
   await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false')
   await page.locator('#sound').click()
@@ -360,7 +360,7 @@ test('Responsive page boundaries, legible text and local artwork', async ({ page
       width,
       height: width >= 931 ? Math.max(680, Math.round((width * 9) / 16)) : 844,
     })
-    await page.goto('/')
+    await page.goto('/#index')
     for (const lang of ['en', 'es']) {
       await page.locator(`button[lang="${lang}"]`).click()
       for (const id of ['index', 'author', 'projects', 'systems', 'research', 'armorial', 'contact']) {
@@ -407,7 +407,7 @@ test('Desktop turns can be interrupted and a mobile swipe goes forward', async (
     return
   }
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.goto('/')
+  await page.goto('/#index')
   // Wait for an actual first leaf before checking interruptions mid-turn.
   await page.waitForFunction(() => !window.__codex || document.documentElement.classList.contains('gl'))
   await page.keyboard.press('ArrowRight')
@@ -448,7 +448,7 @@ test('An unavailable reader still exposes the original portfolio', async ({ page
 })
 
 test('Early navigation and transcription preserve the requested project', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#index')
   await page.keyboard.press('ArrowRight')
   await leaf(page, 'author')
   await page.goto('/#projects/album')
@@ -471,7 +471,7 @@ test('Early navigation and transcription preserve the requested project', async 
 test('Next turns the leaf at once, even when the system asks for reduced motion', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'phone', 'The mobile reader uses flowing pages')
   // The project runs with reducedMotion: 'reduce', as Windows does when its animations are off.
-  await page.goto('/')
+  await page.goto('/#index')
   await page.waitForFunction(() => window.__codex?.open && document.documentElement.classList.contains('gl'))
   await page.locator('#tools .next').click()
   await expect(page.locator('html[data-turn="forward"]')).toHaveCount(1, { timeout: 1000 })
@@ -482,7 +482,7 @@ test('Next turns the leaf at once, even when the system asks for reduced motion'
 test('The mesh follows a drag, springs back, then turns and survives a narrow viewport', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'phone', 'The mobile reader uses flowing pages')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.goto('/')
+  await page.goto('/#index')
   await page.waitForFunction(() => document.documentElement.classList.contains('gl'))
   const drag = async (x) => {
     await page.mouse.move(1330, 720)

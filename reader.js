@@ -9,6 +9,7 @@ import { installNotes, recordLeaf, loadObservations } from './research.js'
 import { startInstrument } from './transit.js'
 import { endTurn, single, turn } from './turn.js'
 import { flatten, startBook } from './book3d.js'
+import { bindCover } from './binding.js'
 import { createMusic } from './music.js'
 import { faces, restoreRuns, runsFor } from './lettering.js'
 
@@ -200,9 +201,18 @@ tools.addEventListener('click', (e) => {
 window.addEventListener('hashchange', openHash)
 await openHash()
 book.querySelector('.fallback').remove()
+const cover = bindCover(book)
+// Give the paper mechanism a composited frame before the driver wakes up.
+if (cover) await new Promise(resolve => {
+  const start = () => requestAnimationFrame(() => requestAnimationFrame(resolve))
+  // The cuts decode in parallel. On a slow network keep preparing the reader.
+  if (document.documentElement.dataset.bound === 'dusk') setTimeout(start, 100)
+  else start()
+})
 // The lit, three-dimensional book on wide screens; the flat codex remains everywhere else.
 try {
-  startBook({
+  const renderer = startBook({
+    cover,
     book,
     spread,
     tools,
@@ -219,11 +229,13 @@ try {
     }),
     instrument: instruments,
   })
+  if (!renderer) cover?.loaded()
 } catch (error) {
   console.error(error)
   document.documentElement.classList.remove('gl')
   document.querySelector('.desk-gl')?.remove()
   flatten()
+  cover?.loaded()
 }
 
 document.addEventListener('click', async (e) => {

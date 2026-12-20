@@ -1,0 +1,62 @@
+import { test, expect } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+
+const cover = page => page.locator('#open-book')
+const failures = new WeakMap()
+test.beforeEach(async ({page}, info) => {
+  // WebKit on Windows has a software GL driver. Exercise the flowing reader there.
+  if (info.project.name==='phone') await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function(k,...rest){return k==='webgl2' ? null : get.call(this,k,...rest)}
+  })
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', msg => { if (msg.text().includes('Opening without the binding')) errors.push(msg.text()) })
+  failures.set(page,errors)
+})
+test.afterEach(async ({page}) => expect(failures.get(page)).toEqual([]))
+
+test('The closed book is an accessible button and reduced motion leaves the clock at rest', async ({page})=>{
+  await page.goto('/')
+  await expect(cover(page)).toHaveAccessibleName(/José Zumbado.*Open the book/)
+  await expect(page.locator('#book')).toHaveJSProperty('inert',true)
+  await expect(page.locator('.hours-clock')).toHaveCSS('animation-name','none')
+  await expect(page.locator('.hours-lining')).toHaveCSS('visibility','hidden')
+  await expect(page.locator('#front-cover')).toHaveAttribute('data-ready','',{timeout:15000})
+  const result = await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
+  expect(result.violations.map(v=>[v.id,v.nodes.map(n=>n.target)])).toEqual([])
+  await page.keyboard.press('Tab')
+  await expect(cover(page)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(cover(page)).toBeHidden()
+  await expect(page.locator('#book')).toHaveJSProperty('inert',false)
+  await expect(page.locator('#book')).toHaveAttribute('data-opening','index')
+})
+
+test('The two paper figures move separately. An early press opens the correct edition', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.addInitScript(()=>localStorage.codexLang='es')
+  await page.goto('/', {waitUntil:'domcontentloaded'})
+  await expect(cover(page)).toHaveAccessibleName(/José Zumbado.*Abrir el libro/)
+  await expect(page.locator('.hours-sun')).toHaveCSS('animation-name','hours-rise')
+  await expect(page.locator('.hours-moon')).toHaveCSS('animation-name','hours-wane')
+  await cover(page).click()
+  await expect(cover(page)).toBeHidden({timeout:15000})
+  await expect(page.locator('#book')).toHaveAttribute('data-opening','index')
+  await expect(page.locator('#spread h1')).toHaveText('José Fabián Zumbado Ruiz')
+  await expect(page.locator('html')).toHaveAttribute('lang','es')
+})
+
+test('A link entered while the cover is closed goes straight to the requested opening', async ({page})=>{
+  await page.goto('/')
+  await expect(cover(page)).toBeVisible()
+  await page.evaluate(()=>location.hash='projects')
+  await expect(cover(page)).toBeHidden()
+  await expect(page.locator('#book')).toHaveAttribute('data-opening','projects')
+  await page.goto('/#projects-folio-3', {waitUntil:'load'})
+  await page.reload()
+  await expect(cover(page)).toBeHidden()
+  await expect(page.locator('#book')).toHaveAttribute('data-opening','projects-folio-3')
+  const fetched=await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>/hours-.*webp/.test(e.name)))
+  expect(fetched).toBe(false)
+})

@@ -2229,7 +2229,7 @@ html[data-phone], html[data-phone] body { -webkit-text-size-adjust: none !import
    flat skin, grain, binding and desk under it stay unfetched: the 3D book draws its own. */
 html[data-phone]:not([data-lit]) { --leather: #3a1c0f; }
 html[data-phone]:not([data-lit]) :is(.vellum, .grain) { display: none; }
-html[data-phone]:not([data-lit]) body::after {
+html[data-phone]:not([data-lit],[data-bound]) body::after {
   content: '\269C\A Opening the codex';
   white-space: pre;
   text-align: center;
@@ -2242,7 +2242,7 @@ html[data-phone]:not([data-lit]) body::after {
   color: #d8b779;
   font: 64px/1.5 Fraktur, serif;
 }
-html[data-phone]:lang(es):not([data-lit]) body::after { content: '\269C\A Abriendo el c\F3 dice'; }
+html[data-phone]:lang(es):not([data-lit],[data-bound]) body::after { content: '\269C\A Abriendo el c\F3 dice'; }
 html[data-phone] :is(#field-notes, #songbook) {
   zoom: var(--phone-zoom, 1);
   width: calc(var(--phone-w, 390) * .96px);

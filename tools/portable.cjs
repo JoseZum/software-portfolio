@@ -13,6 +13,7 @@ const front = option ? option.slice(8) : studio ? 'classic' : 'manuscript'
 if (!['classic','copy','manuscript'].includes(front)) throw Error('Unknown frontispiece')
 for (const folder of ['art', 'fonts', 'art/opening']) {
   for (const f of fs.readdirSync(path.join(root, folder)).sort()) {
+    if (folder==='art' && f.startsWith('hours-')) continue // the closed board is only on the website
     if (!studio && folder==='art/opening' && f!=='rete.webp' &&
         (front==='classic' || f.startsWith('copy-') !== (front==='copy'))) continue
     const type = mime[path.extname(f).slice(1)]

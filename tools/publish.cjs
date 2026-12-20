@@ -24,7 +24,7 @@ for (const name of fs.readdirSync(site)) {
 }
 const dest = path.join(site, build)
 fs.mkdirSync(dest)
-const files = ['index.html', 'sources.html', 'codex.css', ':(glob)*.js', 'art', 'fonts']
+const files = ['index.html', 'sources.html', 'codex.css', 'hours.css', ':(glob)*.js', 'art', 'fonts']
 const tar = execFileSync('git', ['-C', repo, 'archive', '--format=tar', 'medieval', '--', ...files], { maxBuffer: 1 << 30 })
 // Unpacked from inside the folder: Git Bash's tar cannot read a Windows path given to -C.
 execFileSync('tar', ['-x', '-f', '-'], { cwd: dest, input: tar, maxBuffer: 1 << 30 })
