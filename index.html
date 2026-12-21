@@ -205,8 +205,9 @@
           if (!root.dataset.bound) return
           if (cuts.some(img => !img)) root.dataset.signet = ''
           root.dataset.bound = 'dawn'
-          const wheel = front.querySelector('.hours-wheel')
-          await Promise.allSettled(wheel.getAnimations().map(a => a.finished))
+          // The town settles on the first midnight. The dial keeps turning.
+          const town = front.querySelector('.hours-city').getAnimations().find(a => a.animationName === 'hours-town')
+          if (town) await town.finished.catch(() => {})
         })
       })()
     </script>
