@@ -25,11 +25,24 @@ const lancet=(x,y,s=1)=>at(x,y,s,d('M0 0V-14Q0 -20 4 -24Q8 -20 8 -14V0Z','#4a414
 const mason=(w,h)=>faint(.6,loop(Math.floor(h/6),i=>at(0,i*6,1,line('M0 0h'+w+' M'+(i%2?5:11)+' 0v5','#886749',.85)+
   loop(Math.floor(w/14),j=>line('M'+(j*14+(i%2?3:9))+' 0v6','#835c40',.7)))))
 const merlons=n=>loop(n,i=>at(i*8,0,1,d('M0 1V-5H5V1',stone,ink,1.35)+line('M2 -4v4',pale,1.6)))
-const pennon=castle=>{
+// A small silken banner, quartered along the folds. The rampant lions
+// of León face the hoist. York carries the three passant lions below.
+function castilianBanner(){
+  const tower=d('M-10 8V-4L-11 -8 -8 -7 -6 -9 -4 -7 -4 -11 -2 -10 0 -13 2 -10 4 -11 4 -7 6 -9 8 -7 11 -8 10 -4 10 8H3V4Q0 0 -3 4V8Z',gold,ink,1.08)+
+    line('M-6 -4V-1M0 -8V-4M6 -4V-1M-9 1H9',ink,1.1)
+  const rampant=d('M-9 10L-5 6 -3 2 -8 3 -12 -1 -11 -3 -7 0 -4 -3 -9 -6 -8 -9 -4 -9 -3 -12 1 -10 2 -5 6 -1 8 -4Q5 -12 11 -12L9 -9Q15 -2 7 2L9 6 8 9 11 11 3 11 5 7 2 4 0 8 -3 11Z','#893153','#582637',.92)+
+    line('M-4 -3L-10 -4 -13 -7','#762138',2.3)
+  return line('M1 7L0 -61',ink,3.1)+line('M0 6L-1 -60',brass,1)+spot(0,-62,2.7,gold)+
+    d('M0 -57C28 -62 36 -42 69 -54Q64 -28 70 -4C39 8 27 -12 1 -6Z','#a3312d')+
+    d('M34 -53Q51 -48 69 -54Q67 -39 67 -29Q51 -23 34 -28Z',pale,ink,.93)+
+    d('M1 -32Q15 -35 34 -28L35 -2Q18 -8 1 -6Z',pale,ink,.93)+
+    at(16,-43,1,tower,6)+at(50,-40,.91,rampant,-4)+at(17,-19,.89,rampant,7)+at(51,-13,.98,tower,-4)+
+    wash('M27 -54Q24 -26 30 -5L38 0Q33 -27 39 -51Z','#693332',.21)+
+    line('M2 -55C27 -60 40 -40 67 -52M3 -8C26 -13 47 5 68 -6',brass,1.14)
+}
+function englishBanner(){
   const lion=d('M2 -4L1 -8 6 -6 9 -8 9 -3Q19 0 25 -4L28 -1 30 -7Q26 -12 23 -8Q20 -6 20 -10Q27 -15 32 -10L31 0 26 1 29 5 19 6 22 1 12 1 9 6 0 6 6 2 6 -1 1 -1Z',gold,ink,.9)
-  const device=castle?d('M-12 11L-12 -7 -14 -12 -10 -11 -8 -13 -6 -10 -4 -10 -4 -16 -6 -20 -2 -19 0 -21 2 -19 6 -20 4 -16 4 -10 7 -10 8 -13 11 -11 14 -12 12 -7 13 11H3V4Q0 -1 -3 4V11Z',gold,ink,1.15)+
-    line('M-9 -6v4M0 -15v5M9 -6v4M-12 -1h24',ink,1.48):
-    loop(3,i=>at(-11,-13+i*10,.57,lion,3))
+  const device=loop(3,i=>at(-11,-13+i*10,.57,lion,3))
   return line('M0 6V-58',ink,3)+line('M-1 0V-57',gold,1)+spot(0,-60,2.6,gold)+
     d('M0 -54C23 -60 32 -43 59 -54L55 -35 61 -15C35 -1 24 -23 0 -13Z',red)+
     line('M2 -52Q16 -55 28 -49T56 -51M2 -16Q12 -20 30 -15T57 -17',gold,1.6)+
@@ -67,7 +80,7 @@ function castile(){
     d('M71 106L127 105 130 76 168 109 184 121 197 175 74 158Z',stone)+
     at(80,107,1,mason(94,48))+loop(5,i=>lancet(89+i*15,140,.73))+
     battlement(176,75,70,98,4)+d('M246 74L264 87 260 165 246 174Z',shade)+
-    at(181,69,1,pennon(true))+turret(173,174,.73)+turret(247,178,.8)+turret(262,159,.54)+
+    at(181,69,1,castilianBanner())+turret(173,174,.73)+turret(247,178,.8)+turret(262,159,.54)+
     turret(77,165,.74)+turret(110,168,1.13)+turret(136,168,.72)+
     battlement(128,148,97,28,0)+
     d('M192 179V163Q201 148 211 163V179Z',ink)+
@@ -92,7 +105,7 @@ function york(){
     spot(206,113,19,blue,ink,2)+spot(206,113,16,blue,brass,1.3)+
     loop(12,i=>at(206,113,1,line('M0 -17V-4L-4 -11L0 -17 4 -11 0 -4',pale,1.05),i*30))+
     spot(206,113,4,red,brass)+lancet(197,180,2.2)+
-    at(261,109,1.24,pennon(false))+
+    at(261,109,1.24,englishBanner())+
     loop(7,i=>at(30+i*17,177,.9,d('M0 0V-22L11 -37 22 -22V0Z',pale)+
       d('M-2 -20L10 -37 22 -37 32 -20Z',i%2?red:'#ad6840')+lancet(8,0,.55)))+
     battlement(43,174,221,30,0)+battlement(96,158,37,53,2)+battlement(254,151,33,57,2)+

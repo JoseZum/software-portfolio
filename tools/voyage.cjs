@@ -100,17 +100,26 @@ module.exports = function voyage({d,line,at,mirror,spot,faint,wash,loop,rnd,ink,
       d('M-40 -15L-28 -11 -21 0M-33 -38L-20 -35 -12 -24M-41 17L-20 9 -15 10Z',ink)+
       line('M30 -19L35 -20',red,3)+spot(32,-18,.8,ink)
   }
+  function sunBanner(){
+    // White silk suspended from a short horizontal spar beside the pines.
+    return line('M0 0L1 -109M-2 -103L40 -102','#352e26',2.85)+
+      line('M0 -56L1 -107M0 -103L39 -102','#b38d52',.97)+
+      d('M4 -100L37 -99Q33 -72 39 -48Q30 -50 21 -47L6 -48Q2 -67 4 -100Z','#fffdf0','#473e32',1.5)+
+      wash('M28 -97Q23 -82 30 -50L36 -49Q31 -67 35 -97Z','#727770',.22)+
+      spot(20,-75,11,'#ad3129','#923221',.78)+
+      line('M7 -103L7 -98M19 -103V-99M33 -103V-98M1 -96H5M1 -58L6 -59','#584634',1.45)
+  }
   function shore(){
     return faint(.8,spot(475,495,53,'#bf4934','none'))+
       line('M429 463Q450 433 492 444M500 448Q519 454 526 480','#a74630',1.28)+
       wash('M219 632Q282 544 351 538L379 554 420 555 465 593 551 589 595 658Z',deep,.16)+
-      at(243,437,1.03,temple())+
+      at(243,437,1.03,temple())+at(545,595,1,sunBanner(),2)+
       faint(.75,pine(251,648,.78))+
       loop(43,()=>at(71+rnd()*335,649+rnd()*32,.55+rnd()*.62,faint(.51,line('M0 0q16 -3 45 0','#294648',1.12+rnd()))))+
       at(67,476,.85,crane(),4)+at(119,447,.57,crane(),-14)+
       at(519,475,.53,crane(),13)
   }
   return ()=>at(501,47,.97,wind())+swallow(300,117,.65,14)+swallow(264,94,.54,-17)+swallow(324,85,.31,-19)+
-    banks()+at(172,261,.96,carrack(),4)+swash(183,472,.96,8)+swash(204,488,1,7)+
+    banks()+at(194,303,.768,carrack(),4)+swash(202,472,.83,8)+swash(216,486,.88,7)+
     swash(90,502,.62,6)+swash(357,452,.74,4)+shore()
 }

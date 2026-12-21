@@ -427,16 +427,27 @@ function chronicle(t) {
       <h2>${t('Distinctions','Distinciones')}</h2>
       <time class="year" datetime="2026" lang="la">Anno <span>MMXXVI</span></time>
       ${scene('annals',t(
-        'A herald sounds his trumpet beneath three tournament banners. BILO flies second. Below, three scholars gather round a geometric proof.',
-        'Un heraldo toca la trompeta bajo tres pendones de torneo. BILO ocupa el segundo lugar. Abajo, tres eruditos se reúnen en torno a una demostración geométrica.'))}
-      <p class="hackathon">${t(
-        '<time datetime="2026-05">In May</time> we built <b>BILO</b> so renters could swipe through listings. We placed in the <strong>Top 2</strong> at the Costa Rica Tech Week Hackathon.',
-        '<time datetime="2026-05">En mayo</time> creamos <b>BILO</b> para buscar alquileres deslizando el dedo. Quedamos en el <strong>Top 2</strong> de la hackathon de Costa Rica Tech Week.')}</p>
-      <span class="standard ink-aside">TuringComputable</span>
-      ${art('exo-hand','manicule')}
-      <p class="contest ink-aside">${t(
-        '<time datetime="2026-11">In November</time> we represented TEC at the <b>ICPC</b> Latin America Regional Finals. We placed <strong>6th in Costa Rica</strong>.',
-        '<time datetime="2026-11">En noviembre</time> nuestro equipo representó al TEC en la final latinoamericana del <b>ICPC</b> y quedó <strong>6.º en Costa Rica</strong>.')}</p>
+        'Three standards fly over the tournament field. BILO holds second place. Below, three scholars work with a compass, two abacuses and a geometric proof.',
+        'Tres pendones se alzan sobre el campo del torneo. BILO ocupa el segundo lugar. Abajo, tres eruditos trabajan con un compás, dos ábacos y una demostración geométrica.'))}
+      <section class="hackathon">
+        <h3 lang="en"><span>II</span> · Costa Rica Tech Week Hackathon</h3>
+        <time datetime="2026-05">${t('May','Mayo')}</time>
+        <p class="ink-aside">
+          <strong>${t('2nd Place','2.º lugar')}</strong><br>
+          ${t('We built BILO so renters could swipe through listings.',
+              'Con BILO, basta deslizar el dedo para explorar alquileres.')}
+        </p>
+      </section>
+      <section class="contest">
+        <h3><span>VI</span> · ICPC <i>—</i> Costa Rica</h3>
+        <time datetime="2026-11">${t('November','Noviembre')}</time>
+        <p class="ink-aside">
+          <strong>${t('6th of 17 teams','6.º de 17 equipos')}</strong><br>
+          ${t('We represented TEC at the Latin America Regional Finals.',
+              'Representamos al TEC en la final de Latinoamérica.')}
+        </p>
+        <span class="standard ink-aside">TuringComputable</span>
+      </section>
     </article>`,
   ]
 }
