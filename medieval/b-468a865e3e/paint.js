@@ -462,7 +462,8 @@ export function collect(leaf, extras, width) {
   }
   walk(leaf, 1)
   for (const el of extras) walk(el, 1)
-  return { ops, s, W: width, H: Math.round(box.height * s), box, marks:paperMarks(leaf) }
+  const primed = !!leaf.querySelector('.itinerary')
+  return { ops, s, W: width, H: Math.round(box.height * s), box, marks:paperMarks(leaf), primed }
 }
 
 // Decodes everything the list needs before it can be drawn synchronously.

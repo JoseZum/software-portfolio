@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" /><base href="/medieval/b-cd7b6d561a/" />
+    <meta charset="utf-8" /><base href="/medieval/b-468a865e3e/" />
     <!-- jose-zumbado.com serves the book at /medieval and drops trailing slashes. Restore the slash so relative URLs and #links resolve inside /medieval/. The published copy names its build folder in <base> (tools/publish.cjs). -->
     <script>if (location.pathname === '/medieval') history.replaceState(null, '', '/medieval/' + location.search + location.hash)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -848,27 +848,30 @@ html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; 
 .author-notes img { height: 14cqw; margin: 0 auto 1cqw; }
 .author-notes:hover { color: var(--blue); }
 
-/* The survey and the reading surface share a square. Give each stop a
-   single hit area from its slip of paper to the town gates below it. */
+/* Towns and their pennons share one target. Keep the three centres aligned
+   with the printed survey regardless of language or transcription font. */
 .itinerary {
   position: absolute;
-  width: 90cqw;
-  height: 90cqw;
-  left: 5cqw;
-  top: 13.7cqw;
+  width: 96cqw;
+  height: 96cqw;
+  left: 2cqw;
+  top: 15.4cqw;
   text-align: center;
-  font: 400 3.25cqw/1.04 var(--body);
+  font: 400 3.05cqw/1 var(--body);
 }
 .itinerary img { width: 100%; }
 .itinerary h2 {
   position: absolute;
-  bottom: calc(100% + 1.2cqw);
+  bottom: 101.8%;
   width: 100%;
   font: 400 6.55cqw/1 var(--display);
   color: var(--rubric);
 }
 .itinerary ol { padding: 0; list-style: none; }
-.itinerary li { position: absolute; }
+.itinerary li { position: absolute; --cloth: 0cqw; }
+.itinerary .college { left: 13.4%; top: 7.7%; width: 23%; height: 23%; }
+.itinerary .council { left: 52.8%; top: 20.3%; width: 32.6%; height: 24%; font-size: 2.92cqw; }
+.itinerary .citadel { left: 20.1%; top: 60%; width: 30%; height: 29%; --cloth: 20.64cqw; }
 .itinerary button {
   position: absolute;
   inset: 0;
@@ -877,38 +880,27 @@ html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; 
 }
 .itinerary button > * {
   position: absolute;
-  display: block;
+  pointer-events: none;
   width: 100%;
-  left: var(--shift);
-  top: 0;
+  left: 2.08cqw;
+  top: calc(var(--cloth) + .96cqw);
   text-align: center;
 }
 .itinerary time {
-  top: 3.16cqw;
+  top: calc(var(--cloth) + 3.64cqw);
   color: #672519;
-  font: italic 2.89cqw/1 var(--body);
+  font: italic 2.65cqw/1 var(--body);
 }
-.itinerary .college { left: 5%; top: 9.78%; width: 49%; height: 21%; --shift: 6.1%; }
-.itinerary .college button { font-size: 2.95cqw; }
-.itinerary .council { left: 43%; top: 21.15%; width: 45%; height: 23%; --shift: 2.2%; }
-.itinerary .council button { font-size: 3.13cqw; }
-.itinerary .citadel { left: 10%; top: 62%; width: 54%; height: 32%; --shift: 1.5%; }
-.itinerary .citadel button { font-size: 3.6cqw; }
-.itinerary .citadel button > span:first-child { top: 18.7cqw; }
-.itinerary .citadel time { top: 22.25cqw; }
-.itinerary .citadel .contractor {
-  top: 25.22cqw;
-  left: 7.7%;
-  font-size: 2.81cqw;
+.itinerary .illumination {
+  left: 0;
+  top: calc(var(--cloth) - .35cqw);
+  height: 7.3cqw;
+  opacity: 0;
 }
-.itinerary .itinerary-hint {
-  position: absolute;
-  width: 100%;
-  top: 100%;
-  margin-top: 1.1cqw;
-  font: italic 3.05cqw/1.15 var(--body);
-}
-.itinerary button:is(:hover,:focus-visible) span:first-child { color: var(--rubric); text-decoration: underline; }
+.itinerary .college .illumination { left: 11.74%; width: 76.52%; }
+.itinerary .citadel .illumination { left: 1.67%; width: 96.66%; }
+.itinerary button:is(:hover,:focus-visible) .illumination { opacity: 1; }
+.itinerary button:is(:hover,:focus-visible) span { color: var(--rubric); }
 .text .links {
   display: flex;
   gap: 1em;
@@ -1490,7 +1482,6 @@ html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; 
     gap: 0.65em;
   }
   .author-notes { bottom: 12cqw; right: 6cqw; width: 25cqw; font-size: 4.3cqw; }
-  .itinerary { top: 15cqw; }
   .diagram button {
     font-size: 4.5cqw;
     min-height: 26cqw;

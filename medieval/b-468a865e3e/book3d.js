@@ -214,6 +214,7 @@ in float vZ;
 // skin it was written on. One grain runs under both, as it did on the canvas, in gamma space.
 uniform sampler2D uColF, uHgtF, uMatF, uColB, uHgtB, uMatB, uSkinF, uSkinB, uGrain;
 uniform vec2 uSize, uTexel, uGrainScale;
+uniform vec2 uPrimer;
 uniform float uFlipF, uRelief, uShow, uPacked;
 ${MARKER}
 ${LIGHT}
@@ -243,14 +244,17 @@ vec2 hand(vec2 uv) {
 // Gradients are explicit: the face changes from one pixel to the next where the leaf curls over.
 // Only the writing is read sharper than the screen asks; finer mips of the rest cost bandwidth.
 void face(sampler2D col, sampler2D hgt, sampler2D mat, sampler2D skin, sampler2D behind, vec2 uv, vec2 uvBehind,
-    vec2 dx, vec2 dy, vec2 t, out vec3 alb, out vec3 bare, out float h, out vec2 g, out float m, out vec3 other) {
+    vec2 dx, vec2 dy, vec2 t, float primer, out vec3 alb, out vec3 bare, out float h, out vec2 g, out float m, out vec3 other) {
   float grain = grainAt(uv, dx, dy);
   vec3 c = toGamma(textureGrad(skin, uv, dx, dy).rgb);
   c = mix(c, softLight(c, grain), .35);
   bare = toLinear(c);
+  // A light ground under opaque map pigment keeps the river and trees
+  // distinct under the lamp. The margins still show the unprimed skin.
+  m = textureGrad(mat, uv, dx, dy).r;
+  c = mix(c, vec3(.96,1.,1.035), primer * smoothstep(.31,.62,m));
   c *= toGamma(textureGrad(col, uv, dx * .62, dy * .62).rgb);
   alb = toLinear(mix(c, overlay(c, grain), .24));
-  m = textureGrad(mat, uv, dx, dy).r;
   h = heightAt(hgt, uv, dx, dy);
   g = 2. * vec2(heightAt(hgt, uv + vec2(t.x, 0), dx, dy) - h, heightAt(hgt, uv + vec2(0, t.y), dx, dy) - h);
   other = textureGrad(behind, uvBehind, dx * 4., dy * 4.).rgb;
@@ -271,8 +275,8 @@ void main() {
   vec3 alb, bare, other;
   float pores, m;
   vec2 g;
-  if (f > .5) face(uColF, uHgtF, uMatF, uSkinF, uColB, uvF, uvB, dxF, dyF, t, alb, bare, pores, g, m, other);
-  else face(uColB, uHgtB, uMatB, uSkinB, uColF, uvB, uvF, dxB, dyB, t, alb, bare, pores, g, m, other);
+  if (f > .5) face(uColF, uHgtF, uMatF, uSkinF, uColB, uvF, uvB, dxF, dyF, t, uPrimer.x, alb, bare, pores, g, m, other);
+  else face(uColB, uHgtB, uMatB, uSkinB, uColF, uvB, uvF, dxB, dyB, t, uPrimer.y, alb, bare, pores, g, m, other);
   vec2 slope = g / (2. * t * uSize) * uRelief;
   float ink = smoothstep(.18, .3, m) * (1. - smoothstep(.5, .6, m));
   float paint = smoothstep(.5, .6, m) * (1. - smoothstep(.84, .94, m));
@@ -1135,12 +1139,12 @@ export function startBook(env) {
   // Leaves on the GPU ------------------------------------------------------------------------
   // Canvases to paint on, one set per size: the press and the open spread paint at different sizes.
   const scratches = new Map()
-  function newLeafTex(W, H, side) {
+  function newLeafTex({W, H, primed}, side) {
     const hw = Math.ceil(W / 2), hh = Math.ceil(H / 2)
     // The ink lies on opaque white. Store its relief in the unused linear
     // alpha channel: one fewer full-size texture and mip chain for every leaf.
     initStage()
-    return { W, H, side, albedo: texture(W, H, gl.SRGB8_ALPHA8, levels(W, H)),
+    return { W, H, side, primer: primed ? .84 : 0, albedo: texture(W, H, gl.SRGB8_ALPHA8, levels(W, H)),
       height: stageProg ? null : texture(W, H, gl.R8, levels(W, H)),
       mat: texture(hw, hh, gl.R8, levels(hw, hh)) }
   }
@@ -1266,7 +1270,7 @@ export function startBook(env) {
   // Paints one measured leaf into a GPU texture: a new one, or part of the given one.
   function bake(page, side, tex, rect) {
     const scratch = scratchFor(page)
-    tex ??= newLeafTex(page.W, page.H, side)
+    tex ??= newLeafTex(page, side)
     const r = draw(page, scratch, rect)
     if (r) upload(tex, r, scratch)
     imprint(page, side, scratch)
@@ -1279,7 +1283,7 @@ export function startBook(env) {
   // finger reads.
   const BAND = 192
   async function bakeSoon(page, side, still, urgent = () => false) {
-    const tex = newLeafTex(page.W, page.H, side)
+    const tex = newLeafTex(page, side)
     if (gathering && still() && !lost) {
       const scratch = scratchFor(page)
       const rect = draw(page, scratch)
@@ -2104,6 +2108,7 @@ export function startBook(env) {
     // The grain tile spans half the leaf's width, as on the skin it was cut from.
     gl.uniform2f(u.uGrainScale, 1 / 0.503, front.H / front.W / 0.503)
     gl.uniform2f(u.uTexel, 1 / front.W, 1 / front.H)
+    gl.uniform2f(u.uPrimer, front.primer, (back || front).primer)
     gl.uniform1f(u.uFlipF, sheet.side > 0 ? 0 : 1)
     gl.uniform1f(u.uRelief, 1.34)
     gl.uniform1f(u.uPacked, stageProg ? 1 : 0)

@@ -18,7 +18,7 @@ const chart = (map, t) => `<a class="map-link" href="#map/${map}">${t('Map of th
 
 export function contents(t) {
   return [
-    ['scribe', t('The Author', 'El autor'), t('About me and my roadmap', 'Sobre mí y mi camino')],
+    ['scribe', t('The Author', 'El autor'), t('About me and my journey', 'Sobre mí y mi camino')],
     [
       'keep',
       t('Selected Works', 'Proyectos'),
@@ -46,6 +46,12 @@ function shield(name, label, url, caption = '') {
 }
 
 function author(t) {
+  // A translucent wash follows the cloth and its shield on hover or focus.
+  // The book renderer already composites illuminated SVGs above dry ink.
+  const gleam = `<svg class="illumination" viewBox="0 0 260 76" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M8 9Q62 2 177 7T257 1L245 61Q230 74 139 70T19 74Z" fill="#ffeda0" opacity=".42"/>
+    <path d="M4 7Q64 2 178 6T257 1M26 70Q52 65 144 69T243 61" stroke="#fff8ce" stroke-width="3" fill="none"/>
+  </svg>`
   return [
     `<p class="opening">José Fabián Zumbado Ruiz.</p>
     <p>Costa Rica, 2006.</p>
@@ -57,24 +63,42 @@ function author(t) {
       ${shield('mail',t('Email José Fabián','Escribile a José Fabián'),'mailto:'+email)}
     </div>`,
     `<article id="detail" class="itinerary">
+      <h2>${t('My Journey', 'Mi camino')}</h2>
       ${art('itinerary')}
-      <h2>${t('My Roadmap', 'Mi camino')}</h2>
       <ol>
         <li class="college">
-          <time datetime="2024">2024</time>
-          <h3 lang="es">Tecnológico de Costa Rica</h3>
-          <p>${t('I started studying Computer Engineering.', 'Empecé a estudiar Ingeniería en Computación.')}</p>
+          <button data-gloss="author" aria-haspopup="dialog" aria-label="TEC, Tecnológico de Costa Rica, 2024">
+            ${gleam}
+            <span lang="es">TEC</span>
+            <time datetime="2024">2024</time>
+          </button>
+          <template>
+            <h2 id="notes-title" lang="es">Tecnológico de Costa Rica</h2>
+            <p>${t('In 2024 I started studying Computer Engineering at TEC.', 'En 2024 empecé a estudiar Ingeniería en Computación en el TEC.')}</p>
+          </template>
         </li>
         <li class="council">
-          <time datetime="2026-02">${t('February 2026', 'Febrero de 2026')}</time>
-          <h3 lang="en">TEE Voting System</h3>
-          <p>${t('I led the team that built TEC’s voting system.', 'Lideré el equipo de voto electrónico del TEC.')}</p>
+          <button data-gloss="author" aria-haspopup="dialog">
+            ${gleam}
+            <span lang="en">TEE Voting System</span>
+            <time datetime="2026-02">${t('Feb 2026', 'Feb. 2026')}</time>
+          </button>
+          <template>
+            <h2 id="notes-title" lang="en">TEE Voting System</h2>
+            <p>${t('In February 2026 I began leading the team building the voting system for TEC’s student electoral tribunal.', 'En febrero de 2026 empecé a liderar el equipo que desarrolló el sistema de votación del Tribunal Electoral Estudiantil del TEC.')}</p>
+            <p>${t('I worked on voter eligibility, anonymous ballots and the audit trail.', 'Trabajé en la validación del padrón, el voto anónimo y la bitácora de auditoría.')}</p>
+          </template>
         </li>
         <li class="citadel">
-          <time datetime="2026-09">${t('September 2026', 'Septiembre de 2026')}</time>
-          <h3 lang="en">UPSIDE Foods</h3>
-          <p lang="en">Data Engineer</p>
-          <p class="contractor">${t('via Datalitica', 'vía Datalitica')}</p>
+          <button data-gloss="author" aria-haspopup="dialog">
+            ${gleam}
+            <span lang="en">UPSIDE Foods</span>
+            <time datetime="2026-09">${t('Sept 2026', 'Sept. 2026')}</time>
+          </button>
+          <template>
+            <h2 id="notes-title" lang="en">UPSIDE Foods</h2>
+            <p>${t('In September 2026 I started working with UPSIDE Foods as a Data Engineer through Datalitica.', 'En septiembre de 2026 empecé a trabajar con UPSIDE Foods como Data Engineer a través de Datalitica.')}</p>
+          </template>
         </li>
       </ol>
     </article>`,

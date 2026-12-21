@@ -733,46 +733,59 @@ html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; 
 .author-notes img { height: 14cqw; margin: 0 auto 1cqw; }
 .author-notes:hover { color: var(--blue); }
 
-/* The road and the three flags are printed together. The stops stay live
-   so the lettering follows both the language and transcription controls. */
+/* Towns and their pennons share one target. Keep the three centres aligned
+   with the printed survey regardless of language or transcription font. */
 .itinerary {
   position: absolute;
-  width: 91cqw;
-  aspect-ratio: 1000/1120;
-  left: 4.5cqw;
-  top: 6.9cqw;
+  width: 96cqw;
+  height: 96cqw;
+  left: 2cqw;
+  top: 15.4cqw;
   text-align: center;
-  font: 400 3.45cqw/1.09 var(--body);
+  font: 400 3.05cqw/1 var(--body);
 }
-.itinerary img { position: absolute; inset: 0; width: 100%; }
+.itinerary img { width: 100%; }
 .itinerary h2 {
   position: absolute;
-  top: 2.2%;
+  bottom: 101.8%;
   width: 100%;
-  font-size: 6.4cqw;
-  line-height: 1;
+  font: 400 6.55cqw/1 var(--display);
+  color: var(--rubric);
 }
 .itinerary ol { padding: 0; list-style: none; }
-.itinerary li { position: absolute; text-wrap: balance; }
+.itinerary li { position: absolute; --cloth: 0cqw; }
+.itinerary .college { left: 13.4%; top: 7.7%; width: 23%; height: 23%; }
+.itinerary .council { left: 52.8%; top: 20.3%; width: 32.6%; height: 24%; font-size: 2.92cqw; }
+.itinerary .citadel { left: 20.1%; top: 60%; width: 30%; height: 29%; --cloth: 20.64cqw; }
+.itinerary button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  white-space: nowrap;
+}
+.itinerary button > * {
+  position: absolute;
+  pointer-events: none;
+  width: 100%;
+  left: 2.08cqw;
+  top: calc(var(--cloth) + .96cqw);
+  text-align: center;
+}
 .itinerary time {
-  display: block;
-  color: var(--rubric);
-  font: italic 3.28cqw/1.05 var(--body);
+  top: calc(var(--cloth) + 3.64cqw);
+  color: #672519;
+  font: italic 2.65cqw/1 var(--body);
 }
-.itinerary h3 {
-  margin: .95cqw 0;
-  color: var(--blue);
-  font: 400 4.95cqw/1 var(--display);
+.itinerary .illumination {
+  left: 0;
+  top: calc(var(--cloth) - .35cqw);
+  height: 7.3cqw;
+  opacity: 0;
 }
-.itinerary .college { left: 46.3%; top: 14.4%; width: 52%; }
-.itinerary .college h3 { font-size: 4.37cqw; }
-.itinerary .council { left: 2.6%; top: 40%; width: 45%; }
-.itinerary .council h3 { font-size: 4.7cqw; }
-.itinerary .citadel { left: 50%; top: 76.4%; width: 48%; }
-.itinerary .citadel h3 { font: 600 4.6cqw/1.08 Capitals, serif; }
-#book[data-reading=plain] .itinerary h3 { font: 400 4.1cqw/1.1 var(--display); }
-.itinerary .citadel p { font-size: 4cqw; }
-.itinerary .citadel .contractor { font-size: 3.25cqw; margin-top: .5cqw; font-style: italic; }
+.itinerary .college .illumination { left: 11.74%; width: 76.52%; }
+.itinerary .citadel .illumination { left: 1.67%; width: 96.66%; }
+.itinerary button:is(:hover,:focus-visible) .illumination { opacity: 1; }
+.itinerary button:is(:hover,:focus-visible) span { color: var(--rubric); }
 .text .links {
   display: flex;
   gap: 1em;
@@ -1354,7 +1367,6 @@ html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; 
     gap: 0.65em;
   }
   .author-notes { bottom: 12cqw; right: 6cqw; width: 25cqw; font-size: 4.3cqw; }
-  .itinerary { top: 9cqw; }
   .diagram button {
     font-size: 4.5cqw;
     min-height: 26cqw;
