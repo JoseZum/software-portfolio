@@ -4,7 +4,7 @@
   "rewrites": [
     { "source": "/software", "destination": "/software/index.html" },
     { "source": "/ai", "destination": "/ai/index.html" },
-    { "source": "/", "destination": "/medieval/index.html" }
+    { "source": "/", "destination": "/medieval" }
   ],
   "redirects": [
     { "source": "/medieval", "destination": "/", "permanent": false },
