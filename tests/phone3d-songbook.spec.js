@@ -71,3 +71,22 @@ test('The o of the author’s name asks for the word, and only the word opens th
   await page.touchscreen.tap(...Zo)
   await expect(page.locator('#songList')).toBeVisible()
 })
+
+// A reader in Costa Rica is answered with the key: the first touch anywhere starts the music.
+test('A reader who may hear the songbook hears it from the first touch', async ({ page }) => {
+  const k = randomBytes(32)
+  const songs = [{ title: 'Canción de prueba', game: 'I', sealed: '1.bin' }]
+  const wav = Buffer.from('UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=', 'base64')
+  await page.route('**/sealed/score.bin', (route) => route.fulfill({ body: seal(k, Buffer.from(JSON.stringify(songs))) }))
+  await page.route(/sealed\/\d\.bin$/, (route) => route.fulfill({ body: seal(k, wav) }))
+  await page.route('**/api/music', (route) => route.fulfill({ json: { on: true, order: [], off: [], key: k.toString('hex') } }))
+  await page.goto('/#author')
+  await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'), null, { timeout: 30000 })
+  await expect(page.locator('#music')).toHaveCount(1)
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'true')
+  await page.evaluate(() => { window.played = 0; const p = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () { if (this.src.startsWith('blob:')) window.played++; return p.call(this) } })
+  await page.touchscreen.tap(500, 300)
+  await expect.poll(() => page.evaluate(() => window.played)).toBeGreaterThan(0)
+  await expect(page.locator('#songbook')).not.toHaveAttribute('open')
+})

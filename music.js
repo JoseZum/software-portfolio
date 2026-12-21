@@ -102,12 +102,13 @@ export function createMusic(t) {
   menu.addEventListener('pointerdown',event=>event.stopPropagation())
   const get = id=>menu.querySelector('#'+id)
   // all: every sealed song; songs: those this reader hears, in the owner's order.
-  let all, songs, mix, word, rule, current = 0, volume = 35, distance = 74, failed = false
+  let all, songs, mix, word, rule, current = 0, volume = 100, distance = 74, failed = false, hushed = false
   try {
     const prefs = JSON.parse(localStorage.getItem('codexMusic'))
     if (prefs) {
       if (Number.isFinite(prefs.volume)) volume = prefs.volume
       if (Number.isFinite(prefs.distance)) distance = prefs.distance
+      hushed = prefs.hushed === true
     }
   } catch {}
   const icons = {
@@ -141,6 +142,24 @@ export function createMusic(t) {
     menu.querySelectorAll('[data-song]').forEach((el,i)=>el.setAttribute('aria-current',String(i===current)))
     get('songNow').textContent = failed ? t('Playback failed. Try again.','No se pudo reproducir. Volvé a intentarlo.') : songs[current].title
     progress()
+  }
+  const remember = () => { try {localStorage.setItem('codexMusic',JSON.stringify({volume,distance,hushed}))} catch {} }
+  // Readers who may hear the songbook hear it from their first touch or key: browsers allow sound
+  // no sooner. The element is started inside that gesture, as iOS asks, before the song is opened.
+  function greet() {
+    if (hushed || !songs || word) return
+    const start = (e) => {
+      removeEventListener('pointerdown', start, true)
+      removeEventListener('keydown', start, true)
+      if (audio.src || e?.target?.closest?.('#music, #songbook')) return
+      hear()
+      mix?.resume()
+      audio.play().catch(()=>{})
+      play()
+    }
+    if (navigator.userActivation?.hasBeenActive) return start()
+    addEventListener('pointerdown', start, true)
+    addEventListener('keydown', start, true)
   }
   function blend() {
     if (mix) mix.mix(volume/100,distance/100)
@@ -301,7 +320,12 @@ export function createMusic(t) {
     }
     if (word) get('songOn').onchange = e => keep({ on: e.target.checked })
     get('closeSongs').onclick = ()=>menu.close()
-    get('songPlay').onclick = ()=>audio.paused ? play() : audio.pause()
+    get('songPlay').onclick = ()=>{
+      // A reader who pauses the music is not greeted by it on the next visit.
+      hushed = !audio.paused
+      remember()
+      return hushed ? audio.pause() : play()
+    }
     get('songBack').onclick = ()=>play(current-1)
     get('songNext').onclick = ()=>play(current+1)
     get('songPosition').oninput = e=>{ if (Number.isFinite(audio.duration)) audio.currentTime=e.target.valueAsNumber }
@@ -309,7 +333,7 @@ export function createMusic(t) {
       volume = get('songVolume').valueAsNumber
       distance = get('songDistance').valueAsNumber
       blend()
-      try {localStorage.setItem('codexMusic',JSON.stringify({volume,distance}))} catch {}
+      remember()
     }
     if (!menu.open) menu.showModal()
     if (!audio.src) play()
@@ -334,6 +358,7 @@ export function createMusic(t) {
     })
     if (crypto.subtle) steward().then(admit).then(heard => {
       if (heard && songs && !document.getElementById('music')) document.getElementById('sound')?.insertAdjacentHTML('afterend', musicButton())
+      if (heard) greet()
     }).catch(() => {})
   }
   return {

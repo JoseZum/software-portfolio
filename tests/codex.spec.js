@@ -8,6 +8,8 @@ test.beforeEach(async ({ page }, info) => {
     const get = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return type === 'webgl2' ? null : get.call(this, type, ...rest) }
   })
+  // main's /api/music, answering a reader from abroad: no key, so no music.
+  await page.route('**/api/music', (route) => route.fulfill({ json: { on: true, order: [], off: [] } }))
   const issues = []
   errors.set(page, issues)
   page.on('requestfailed', (req) => {
@@ -24,6 +26,9 @@ const leaf = (page, id) => expect(page.locator('#book')).toHaveAttribute('data-c
 test('Illustrated index, keyboard, history and language', async ({ page }) => {
   await page.goto('/#index')
   await expect(page.locator('#spread h1')).toHaveText('José Fabián Zumbado Ruiz')
+  // The pages rustle from the start, and the reader can silence them.
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#sound').click()
   await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false')
   await page.locator('#sound').click()
   await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'true')
