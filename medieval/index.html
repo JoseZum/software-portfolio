@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" /><base href="/medieval/b-b0d3f424d2/" />
+    <meta charset="utf-8" /><base href="/medieval/b-91f7df2eaa/" />
     <!-- jose-zumbado.com serves the book at /medieval and drops trailing slashes. Restore the slash so relative URLs and #links resolve inside /medieval/. The published copy names its build folder in <base> (tools/publish.cjs). -->
     <script>if (location.pathname === '/medieval') history.replaceState(null, '', '/medieval/' + location.search + location.hash)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -835,6 +835,59 @@ h2 { font-size: 8.6cqw; }
   pointer-events: auto;
 }
 html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; }
+.author-notes {
+  position: absolute;
+  right: 8cqw;
+  bottom: 10.8cqw;
+  width: 20cqw;
+  font: italic 3.35cqw/1.1 var(--body);
+  color: var(--rubric);
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+.author-notes img { height: 14cqw; margin: 0 auto 1cqw; }
+.author-notes:hover { color: var(--blue); }
+
+/* The road and the three flags are printed together. The stops stay live
+   so the lettering follows both the language and transcription controls. */
+.itinerary {
+  position: absolute;
+  width: 91cqw;
+  aspect-ratio: 1000/1120;
+  left: 4.5cqw;
+  top: 6.9cqw;
+  text-align: center;
+  font: 400 3.45cqw/1.09 var(--body);
+}
+.itinerary img { position: absolute; inset: 0; width: 100%; }
+.itinerary h2 {
+  position: absolute;
+  top: 2.2%;
+  width: 100%;
+  font-size: 6.4cqw;
+  line-height: 1;
+}
+.itinerary ol { padding: 0; list-style: none; }
+.itinerary li { position: absolute; text-wrap: balance; }
+.itinerary time {
+  display: block;
+  color: var(--rubric);
+  font: italic 3.28cqw/1.05 var(--body);
+}
+.itinerary h3 {
+  margin: .95cqw 0;
+  color: var(--blue);
+  font: 400 4.95cqw/1 var(--display);
+}
+.itinerary .college { left: 46.3%; top: 14.4%; width: 52%; }
+.itinerary .college h3 { font-size: 4.37cqw; }
+.itinerary .council { left: 2.6%; top: 40%; width: 45%; }
+.itinerary .council h3 { font-size: 4.7cqw; }
+.itinerary .citadel { left: 50%; top: 76.4%; width: 48%; }
+.itinerary .citadel h3 { font: 600 4.6cqw/1.08 Capitals, serif; }
+#book[data-reading=plain] .itinerary h3 { font: 400 4.1cqw/1.1 var(--display); }
+.itinerary .citadel p { font-size: 4cqw; }
+.itinerary .citadel .contractor { font-size: 3.25cqw; margin-top: .5cqw; font-style: italic; }
 .text .links {
   display: flex;
   gap: 1em;
@@ -882,15 +935,11 @@ html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; 
   right: 3.8%;
   width: 12%;
 }
-.portrait img,
 .hare {
   margin: 0 auto 4cqw;
-  height: 27cqw;
+  height: 22cqw;
   width: 100%;
   object-fit: contain;
-}
-.hare {
-  height: 22cqw;
 }
 .text .fine {
   font-size: 2.98cqw;
@@ -1419,9 +1468,8 @@ html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; 
   .text .links {
     gap: 0.65em;
   }
-  .portrait img {
-    height: 32cqw;
-  }
+  .author-notes { bottom: 12cqw; right: 6cqw; width: 25cqw; font-size: 4.3cqw; }
+  .itinerary { top: 9cqw; }
   .diagram button {
     font-size: 4.5cqw;
     min-height: 26cqw;
@@ -2383,8 +2431,8 @@ html[data-lit] { background-image: none; }
 [data-bound]:not([data-lit],[data-flowing]) :is(.vellum,.grain) { display: none; }
 #front-cover { display: none; }
 [data-bound] #front-cover {
-  --evening: 4.4s;
-  --morning: 2.5s;
+  --day: 7.6s;
+  --revolution: var(--day) var(--offset, 0s) var(--turns, infinite) both;
   --w: min(86vw, 64svh, 900px);
   --unit: calc(var(--w) / 100);
   --ease: cubic-bezier(.2,.72,.28,1);
@@ -2819,29 +2867,22 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   inset: 0;
   background: radial-gradient(ellipse 72% 69% at 40% 44%, #fff6bb 1%, #ffcf68d9 38%, #f6d2a258 68%, transparent 99%);
   opacity: 0;
-  transition: opacity 1.7s .3s;
+  animation: hours-daylight var(--revolution) ease-in-out;
 }
-[data-morning] .hours-stars::after { opacity: 1; }
-/* Keep turning the outer drum through the whole wait. Only the inner,
-   finite rotation marks the end of the sunset choreography. */
-.hours-drum {
-  inset: 0;
-  animation: hours-travel 24s linear infinite;
-}
+/* One turn of the numerals is a solar day. XII is noon and VI is midnight. */
+.hours-drum { inset: 0; }
 .hours-wheel {
   inset: 0;
   background: url(art/hours-wheel.webp) center / contain;
-  animation: hours-wheel var(--evening) cubic-bezier(.22,.42,.43,1) both;
+  animation: hours-wheel var(--revolution) linear;
 }
-[data-bound=board] .hours-drum { animation-play-state: paused; }
 .hour-charm {
   width: 8%; height: 45%;
   left: 14%; top: -10%;
   background: url(art/hours-star.webp) center bottom / contain no-repeat;
   transform-origin: center top;
   filter: var(--drop);
-  animation: hours-swing 2.75s 1.34s both, hours-rock 3s 4.09s ease-in-out infinite;
-  transition: opacity .8s, translate 1.32s ease-in;
+  animation: hours-swing var(--revolution) ease-in-out;
 }
 .hour-charm::before {
   content: '';
@@ -2850,15 +2891,13 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   width: 3%;
   background: #e5b771;
 }
-.hour-charm:nth-of-type(3) { left: 31%; width: 6%; top: -26%; animation-delay: 1.7s,4.45s; }
-.hour-charm:nth-of-type(4) { left: 77%; width: 7%; top: -17%; animation-delay: 1.53s,4.28s; }
-[data-morning] .hour-charm { opacity: 0; translate: 0 -64%; }
+.hour-charm:nth-of-type(3) { left: 31%; width: 6%; top: -26%; --swing: -1; }
+.hour-charm:nth-of-type(4) { left: 77%; width: 7%; top: -17%; --swing: .7; }
 .hours-sun {
   width: 44%; left: 28%; top: 13%;
   aspect-ratio: 332/342;
-  animation: hours-rise var(--evening) both;
+  animation: hours-rise var(--revolution) ease-in-out;
 }
-[data-morning] .hours-sun { animation: hours-sunrise var(--morning) both; }
 .hours-sun span {
   inset: -23%;
   background: url(art/hours-rays.webp) center / contain no-repeat;
@@ -2878,11 +2917,7 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   aspect-ratio: 164/250;
   background: url(art/hours-luna.webp) center / contain no-repeat;
   filter: drop-shadow(0 0 calc(1.6 * var(--unit)) #a4c6ec99);
-  animation: hours-wane var(--evening) both, hours-float 5.4s var(--evening) ease-in-out infinite;
-}
-[data-morning] .hours-moon {
-  animation-name: hours-moonset, hours-float;
-  animation-duration: 1.3s, 5.4s;
+  animation: hours-wane var(--revolution) ease-in-out;
 }
 .hours-cloud {
   width: 42%;
@@ -2912,7 +2947,7 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   left: -5%;
   background: url(art/hours-city.webp) center / contain;
   filter: var(--drop);
-  animation: hours-town 2.56s var(--ease) both;
+  animation: hours-town calc(var(--day) / 2) var(--ease) both;
 }
 /* A second cold print of each cutting. Fade the print, never animate
    a colour filter over the city on every frame. */
@@ -2927,20 +2962,12 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
 }
 .hours-city::after {
   background: url(art/hours-windows.svg) center / contain no-repeat;
-  --darken-delay: 1.68s;
+  animation: hours-candles var(--revolution) ease-in-out;
 }
-.hours-night, .hours-stars span, .hours-city::before, .hours-city::after, .hours-cloud::before {
-  animation: hours-appear 1.75s var(--darken-delay,.66s) backwards;
-  transition: opacity 1.5s .12s ease-in-out;
+.hours-night, .hours-stars span, .hours-city::before, .hours-cloud::before {
+  animation: hours-darkness var(--revolution) ease-in-out;
 }
-[data-morning] :is(.hours-night,.hours-stars span),
-[data-morning] :is(.hours-city,.hours-cloud)::before, [data-morning] .hours-city::after {
-  opacity: 0;
-}
-[data-morning] .hours-city::after { transition-duration: .65s; }
-[data-morning] .hours-night::before, [data-morning] .hours-night::after,
-[data-bound=board] .hours-sun span { animation-play-state: paused; }
-[data-bound=board] :is(.hour-charm,.hours-cloud,.hours-threads span) { animation-play-state: running, paused; }
+[data-bound=board] .hours-threads span { animation-play-state: running, paused; }
 [data-tooled] .hours-sun {
   translate: 0 31.5%;
   scale: 2.39;
@@ -2952,7 +2979,6 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
 }
 @keyframes hours-travel { to { rotate: 1turn; } }
 @keyframes hours-breeze { 50% { translate: calc(var(--in) * .22) -6%; } }
-@keyframes hours-rock { 25% { rotate: 6deg; } 75% { rotate: -6deg; } }
 @keyframes hours-fade { from { opacity: 1; } to { opacity: 0; } }
 @keyframes hours-appear { from { opacity: 0; } to { opacity: 1; } }
 @keyframes hours-seat { from { transform: translateY(0) rotateX(0) rotateZ(0); } }
@@ -2961,37 +2987,44 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   70% { transform: translate(0,0) scale(.511); opacity: 1; animation-timing-function: ease-in-out; }
   100% { transform: translate(0,0) scale(.511); opacity: 0; }
 }
-@keyframes hours-wheel { from { transform: rotate(-106deg); } }
+@keyframes hours-wheel { from { transform: rotate(0); } to { transform: rotate(1turn); } }
+@keyframes hours-daylight {
+  0%, 13%, 100% { opacity: 1; }
+  28%, 72% { opacity: 0; }
+}
+@keyframes hours-darkness {
+  0%, 16%, 88%, 100% { opacity: 0; }
+  40%, 65% { opacity: 1; }
+}
+@keyframes hours-candles {
+  0%, 27%, 77%, 100% { opacity: 0; }
+  46%, 66% { opacity: 1; }
+}
 @keyframes hours-swing {
-  0% { transform: rotate(27deg) translateY(-100%); }
-  30% { transform: rotate(-13deg); }
-  57% { transform: rotate(7deg); }
-  78% { transform: rotate(-3deg); }
-  94% { transform: rotate(1deg); }
+  0%, 21%, 80%, 100% { transform: rotate(calc(var(--swing, 1) * 27deg)) translateY(-100%); }
+  31% { transform: rotate(calc(var(--swing, 1) * -13deg)); }
+  41% { transform: rotate(calc(var(--swing, 1) * 7deg)); }
+  51% { transform: rotate(calc(var(--swing, 1) * -4deg)); }
+  63% { transform: rotate(calc(var(--swing, 1) * 3deg)); }
+  68% { transform: rotate(0); }
 }
 @keyframes hours-wane {
-  0%, 34% { opacity: 0; transform: translate(120%,150%) rotate(32deg); }
-  46% { opacity: 1; }
-  68% { transform: translate(8%,-4%) rotate(-6deg); }
-  85% { transform: translate(-1%,1%) rotate(2deg); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes hours-float { 50% { translate: 0 -5%; } }
-@keyframes hours-moonset {
-  from { opacity: 1; transform: none; }
-  43% { opacity: 1; transform: translate(-54%,20%) rotate(-15deg); }
-  to { opacity: 0; transform: translate(-120%,155%) rotate(-40deg); }
+  0%, 26%, 100% { opacity: 0; transform: translate(120%,150%) rotate(32deg); }
+  32% { opacity: 1; }
+  43% { transform: translate(8%,-4%) rotate(-6deg); }
+  50% { transform: none; }
+  63% { transform: translate(-6%,-5%) rotate(3deg); }
+  71% { opacity: 1; transform: translate(-54%,20%) rotate(-15deg); }
+  78% { opacity: 0; transform: translate(-120%,155%) rotate(-40deg); }
 }
 @keyframes hours-rise {
-  0%, 18% { transform: rotate(15deg); opacity: 1; }
-  31% { transform: translate(-34%,36%) rotate(-14deg); opacity: 1; }
-  44%, 100% { transform: translate(-91%,133%) rotate(-49deg); opacity: 0; }
-}
-@keyframes hours-sunrise {
-  0%, 29% { transform: translate(80%,132%) rotate(55deg); opacity: 0; }
-  47% { opacity: 1; }
-  75% { transform: translate(3%,-4%) rotate(-4deg); }
-  90% { transform: translate(-1%,1%) rotate(1deg); }
+  0%, 15% { transform: none; opacity: 1; }
+  23% { transform: translate(-34%,36%) rotate(-14deg); opacity: 1; }
+  31% { transform: translate(-91%,133%) rotate(-49deg); opacity: 0; }
+  73% { transform: translate(80%,132%) rotate(55deg); opacity: 0; }
+  80% { opacity: 1; }
+  92% { transform: translate(3%,-4%) rotate(-4deg); }
+  97% { transform: translate(-1%,1%) rotate(1deg); }
   to { transform: none; opacity: 1; }
 }
 @keyframes hours-drift {
@@ -3001,11 +3034,13 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
 }
 @keyframes hours-town {
   from { transform: translateY(27%); }
-  57% { transform: translateY(0); }
-  70% { transform: translateY(1.5%); }
+  38% { transform: translateY(0); }
+  47% { transform: translateY(1.5%); }
+  68%, to { transform: translateY(0); }
 }
-[data-bound=dusk] :is(.hours-sky *,.hours-wheel,.hours-drum,.hours-night),
-[data-bound=dusk] .hours-city::after, [data-bound=dusk] :is(.hours-city,.hours-cloud)::before {
+html:not([data-bound=dawn]) :is(.hours-sky *,.hours-wheel,.hours-night),
+html:not([data-bound=dawn]) :is(.hours-stars,.hours-city,.hours-night)::after,
+html:not([data-bound=dawn]) :is(.hours-city,.hours-cloud,.hours-night)::before {
   animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3330,8 +3365,9 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
           if (!root.dataset.bound) return
           if (cuts.some(img => !img)) root.dataset.signet = ''
           root.dataset.bound = 'dawn'
-          const wheel = front.querySelector('.hours-wheel')
-          await Promise.allSettled(wheel.getAnimations().map(a => a.finished))
+          // The town settles on the first midnight. The dial keeps turning.
+          const town = front.querySelector('.hours-city').getAnimations().find(a => a.animationName === 'hours-town')
+          if (town) await town.finished.catch(() => {})
         })
       })()
     </script>

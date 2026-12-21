@@ -10,8 +10,8 @@ export function bindCover(book, prepareEdition) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const controller = new AbortController()
   const { signal } = controller
-  const sunrise = Promise.race([
-    cover.dawn,
+  const nightfall = Promise.race([
+    cover.nightfall,
     new Promise(resolve => signal.addEventListener('abort', resolve, {once:true})),
   ])
   const measure = find('#hours-measure')
@@ -49,11 +49,28 @@ export function bindCover(book, prepareEdition) {
     }
     settle()
   }
-  // The sky can stay in motion for as long as a connection needs. A clock
-  // deadline cannot tell us whether the driver has rendered both leaves.
-  const ready = Promise.all([root.binding, cover.dawn, painted, edition]).then(async ([binding]) => {
+  async function finishDay() {
+    const wheel = find('.hours-wheel')
+    const turn = () => wheel.getAnimations().find(a => a.animationName === 'hours-wheel')
+    const phase = turn()?.effect.getComputedTiming()
+    // Daylight holds from 0 to 15%. If the sun is already high, dock now.
+    if (!phase || phase.progress <= .15) return
+    // Keep the exact angle under the pointer while fitting the remaining arc
+    // into at most three seconds. All paper layers share this one CSS clock.
+    const day = Math.min(phase.duration, 3000 / (1 - phase.progress))
+    cover.style.setProperty('--day', day + 'ms')
+    cover.style.setProperty('--offset', (phase.localTime - phase.progress * day) + 'ms')
+    cover.style.setProperty('--turns', '1')
+    const last = turn()
+    if (last?.effect.getTiming().iterations === 1) await last.finished.catch(() => {})
+  }
+  // Keep cycling until every leaf is ready, even if that takes several days.
+  const ready = Promise.all([root.binding, nightfall, painted, edition]).then(async ([binding]) => {
     if (signal.aborted) return
     advance(1)
+    cover.dataset.morning = ''
+    await finishDay()
+    if (signal.aborted) return
     if (binding[0]) root.dataset.tooled = binding[0].src.includes('/phone/') ? 'small' : 'full'
     root.dataset.bound = 'board'
     const dock = find('.hours-clock').getAnimations().filter(a => a.animationName === 'hours-dock')
@@ -158,5 +175,5 @@ export function bindCover(book, prepareEdition) {
     cover.dataset.printed = count
     cover.dataset.total = total
   }
-  return { loaded, imprint, edition, signal, progress, sunrise }
+  return { loaded, imprint, edition, signal, progress, nightfall }
 }

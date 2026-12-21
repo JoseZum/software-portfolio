@@ -720,6 +720,59 @@ h2 { font-size: 8.6cqw; }
   pointer-events: auto;
 }
 html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; }
+.author-notes {
+  position: absolute;
+  right: 8cqw;
+  bottom: 10.8cqw;
+  width: 20cqw;
+  font: italic 3.35cqw/1.1 var(--body);
+  color: var(--rubric);
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+.author-notes img { height: 14cqw; margin: 0 auto 1cqw; }
+.author-notes:hover { color: var(--blue); }
+
+/* The road and the three flags are printed together. The stops stay live
+   so the lettering follows both the language and transcription controls. */
+.itinerary {
+  position: absolute;
+  width: 91cqw;
+  aspect-ratio: 1000/1120;
+  left: 4.5cqw;
+  top: 6.9cqw;
+  text-align: center;
+  font: 400 3.45cqw/1.09 var(--body);
+}
+.itinerary img { position: absolute; inset: 0; width: 100%; }
+.itinerary h2 {
+  position: absolute;
+  top: 2.2%;
+  width: 100%;
+  font-size: 6.4cqw;
+  line-height: 1;
+}
+.itinerary ol { padding: 0; list-style: none; }
+.itinerary li { position: absolute; text-wrap: balance; }
+.itinerary time {
+  display: block;
+  color: var(--rubric);
+  font: italic 3.28cqw/1.05 var(--body);
+}
+.itinerary h3 {
+  margin: .95cqw 0;
+  color: var(--blue);
+  font: 400 4.95cqw/1 var(--display);
+}
+.itinerary .college { left: 46.3%; top: 14.4%; width: 52%; }
+.itinerary .college h3 { font-size: 4.37cqw; }
+.itinerary .council { left: 2.6%; top: 40%; width: 45%; }
+.itinerary .council h3 { font-size: 4.7cqw; }
+.itinerary .citadel { left: 50%; top: 76.4%; width: 48%; }
+.itinerary .citadel h3 { font: 600 4.6cqw/1.08 Capitals, serif; }
+#book[data-reading=plain] .itinerary h3 { font: 400 4.1cqw/1.1 var(--display); }
+.itinerary .citadel p { font-size: 4cqw; }
+.itinerary .citadel .contractor { font-size: 3.25cqw; margin-top: .5cqw; font-style: italic; }
 .text .links {
   display: flex;
   gap: 1em;
@@ -767,15 +820,11 @@ html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; 
   right: 3.8%;
   width: 12%;
 }
-.portrait img,
 .hare {
   margin: 0 auto 4cqw;
-  height: 27cqw;
+  height: 22cqw;
   width: 100%;
   object-fit: contain;
-}
-.hare {
-  height: 22cqw;
 }
 .text .fine {
   font-size: 2.98cqw;
@@ -1304,9 +1353,8 @@ html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; 
   .text .links {
     gap: 0.65em;
   }
-  .portrait img {
-    height: 32cqw;
-  }
+  .author-notes { bottom: 12cqw; right: 6cqw; width: 25cqw; font-size: 4.3cqw; }
+  .itinerary { top: 9cqw; }
   .diagram button {
     font-size: 4.5cqw;
     min-height: 26cqw;
