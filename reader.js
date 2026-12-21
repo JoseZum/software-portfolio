@@ -196,12 +196,12 @@ async function openHash() {
   render()
 
   const plate = spread.querySelector('.project-plate')
-  const isWork = !plate && subpage && spread.querySelector('[data-work]')
+  const isWork = !plate && subpage && spread.querySelector('[data-work] .text')
   const isIndex = slug === 'contents'
   const target = focusRight ? spread.querySelector('.recto h2') || spread.lastElementChild : isIndex
     ? spread.querySelector('.contents')
     : isWork
-      ? isWork.querySelector('.text')
+      ? isWork
       : spread.querySelector('h1,h2') || spread.firstElementChild
   target.tabIndex = -1
   if (previous >= 0) {

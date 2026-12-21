@@ -39,7 +39,7 @@ test('Illustrated index, keyboard, history and language', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'es')
   await page.keyboard.press('Escape')
   await leaf(page, 'index')
-  await expect(page.locator('.entry')).toHaveCount(6)
+  await expect(page.locator('.entry')).toHaveCount(5)
   await page.locator('a[href="#contact"]').click()
   await expect(page.locator('a[href^="mailto:"]')).toHaveText('josezumbru@gmail.com')
   await page.locator('.next').click()
@@ -83,17 +83,16 @@ test('Author shields activate the three contact links with mouse or touch', asyn
   expect(await page.evaluate(()=>window.activations)).toEqual([...urls,urls[2]])
 })
 
-test('Project deep links, order diagram and real transit calculations', async ({ page }) => {
+test('Project deep links, charts and real transit calculations', async ({ page }) => {
   await page.goto('/#projects/album')
-  await expect(page.locator('#detail h2')).toHaveText('Album Bot')
+  // The page facing the list stays empty for now.
+  await expect(page.locator('.recto .ink > :not(.number)')).toHaveCount(0)
   for (const work of ['tee', 'ufc', 'bank', 'morpho', 'album']) {
     const entry = page.locator(`a[href="#projects/${work}"]`)
     await entry.click()
-    await expect(page.locator('#detail a').first()).toHaveAttribute('href', /^https:\/\/github.com\//)
     if (work === 'tee' || work === 'ufc') {
       const title = work === 'tee' ? 'TEE Voting System' : 'UFC Picks'
       await expect(page.locator('.verso .project-plate h2')).toHaveText(title)
-      await expect(page.locator('#detail h2')).toHaveText(title)
       await expect(page.locator(work === 'tee' ? '.election-market' : '.tourney-scene')).toBeInViewport()
       await page.locator('.election-return').click()
       await expect(page).toHaveURL(/#projects$/)
@@ -102,15 +101,8 @@ test('Project deep links, order diagram and real transit calculations', async ({
       await expect(entry).toHaveAttribute('aria-current', 'true')
     }
   }
-  // The two larger systems follow the list as charts, each reached from its own project too.
+  // The two larger systems follow the list as charts, and research follows them.
   const opening = slug => expect(page.locator('#book')).toHaveAttribute('data-opening', slug)
-  await page.locator('a[href="#projects/ufc"]').click()
-  await page.locator('#detail .map-link').click()
-  await opening('projects-folio-5')
-  await expect(page.locator('.mappa-ufc[aria-label]')).toHaveAttribute('aria-label', /FastAPI service on Render/)
-  await expect(page.locator('.verso .project-plate h2')).toHaveText('UFC Picks')
-  await expect(page.locator('.recto .mappa-ufc .mappa-place')).toHaveText(['Next.js', 'CloudFront', 'FastAPI', 'Scrapy', 'MongoDB'])
-  await page.goBack()
   await page.locator('.next').click()
   await opening('projects-folio-3')
   await expect(page.locator('.verso .project-plate h2')).toHaveText('TEE Voting System')
@@ -118,13 +110,9 @@ test('Project deep links, order diagram and real transit calculations', async ({
   await expect(page.locator('.mappa-tee img.mappa-crest')).toHaveCount(5)
   await page.locator('.next').click()
   await opening('projects-folio-5')
-  await page.locator('.next').click()
-  await leaf(page, 'systems')
-  for (let i = 0; i < 5; i++) {
-    await page.locator('[data-stage]').nth(i).click()
-    await expect(page.locator('[data-stage]').nth(i)).toHaveAttribute('aria-pressed', 'true')
-  }
-  await expect(page.locator('#explanation')).toContainText('Superset')
+  await expect(page.locator('.mappa-ufc[aria-label]')).toHaveAttribute('aria-label', /FastAPI service on Render/)
+  await expect(page.locator('.verso .project-plate h2')).toHaveText('UFC Picks')
+  await expect(page.locator('.recto .mappa-ufc .mappa-place')).toHaveText(['Next.js', 'CloudFront', 'FastAPI', 'Scrapy', 'MongoDB'])
   await page.keyboard.press('ArrowRight')
   await leaf(page, 'research')
   await page.locator('#radius').fill('25')
@@ -161,7 +149,7 @@ test('Architecture fits a single leaf and each shield explains its route in both
     const routes = key === 'tee' ?
       [['next-express'], ['next-entra', 'express-entra'], ['express-postgres'], ['express-grafana'], ['express-postgres']] :
       [['next-api'], ['next-media'], ['api-atlas'], ['scraper-media','scraper-atlas'], ['api-atlas','scraper-atlas']]
-    await expect(page.locator('.verso .election-return')).toHaveAttribute('href', '#projects/' + key)
+    await expect(page.locator('.election-return')).toHaveCount(0)
     const places = chart.locator('button')
     await expect(places).toHaveCount(5)
     const hint = await chart.locator('.mappa-legend').innerText()
@@ -185,15 +173,13 @@ test('Architecture fits a single leaf and each shield explains its route in both
     await expect(lit).toHaveCount(5)
     await expect(chart.locator('.mappa-legend')).toContainText('Elegí un escudo')
     await page.locator('button[lang=en]').click()
-    await page.locator('.election-return').click()
-    await expect(page).toHaveURL(new RegExp('#projects/' + key + '$'))
   }
 })
 
 test('The TEE plate preserves the facing page, the complete text and a way back', async ({ page }) => {
   await page.goto('/#projects')
   await page.locator('button[lang=es]').click()
-  const detail = page.locator('.recto #detail')
+  const detail = page.locator('.recto .ink')
   const facing = await detail.innerText()
   await page.locator('.works a[href="#projects/tee"]').click()
   await expect(page.locator('.verso .election-copy')).toHaveText(/^Sistema de votación electrónica/)
@@ -213,8 +199,6 @@ test('UFC opens with a bilingual, legible tally and keeps its three project link
   const plate = page.locator('.verso .tournament-plate')
   await expect(plate.locator('.score-label')).toHaveText(['Winner', 'Method', 'Round', 'Perfect pick'])
   await expect(plate.locator('.score-points')).toHaveText(['I', '+ I', '+ I', 'III'])
-  await expect(page.locator('.recto #detail a:not(.map-link)')).toHaveCount(3)
-  await expect(page.locator('.recto #detail .map-link')).toHaveCount(1)
   await page.locator('button[lang=es]').click()
   await expect(plate.locator('.score-label')).toHaveText(['Ganador', 'Método', 'Asalto', 'Acierto total'])
   await expect(plate.locator('.tourney-copy')).toHaveText(/^Aplicación/)
@@ -363,7 +347,7 @@ test('Responsive page boundaries, legible text and local artwork', async ({ page
     await page.goto('/#index')
     for (const lang of ['en', 'es']) {
       await page.locator(`button[lang="${lang}"]`).click()
-      for (const id of ['index', 'author', 'projects', 'systems', 'research', 'armorial', 'contact']) {
+      for (const id of ['index', 'author', 'projects', 'research', 'armorial', 'contact']) {
         await page.evaluate((id) => (location.hash = id), id)
         await leaf(page, id)
         const issues = await page.evaluate(async () => {
@@ -378,7 +362,7 @@ test('Responsive page boundaries, legible text and local artwork', async ({ page
             const border = rect('.vine')
             const gap = border.top + border.height * 0.855 - rect('.verso .text > :last-child').bottom
             if (gap < -2) problems.push('vine ' + Math.round(gap))
-            if (rect('#detail > :last-child').bottom > rect('.controls').top + 1) problems.push('foot')
+            if (rect('#detail > :last-child')?.bottom > rect('.controls').top + 1) problems.push('foot')
           }
           return problems
         })
@@ -425,7 +409,7 @@ test('Desktop turns can be interrupted and a mobile swipe goes forward', async (
 })
 
 test('Accessible controls and reading order', async ({ page }) => {
-  for (const id of ['index', 'author', 'projects', 'systems', 'research', 'armorial', 'contact']) {
+  for (const id of ['index', 'author', 'projects', 'research', 'armorial', 'contact']) {
     await page.goto('/#' + id)
     await leaf(page, id)
     const result = await new AxeBuilder({ page })
@@ -452,14 +436,15 @@ test('Early navigation and transcription preserve the requested project', async 
   await page.keyboard.press('ArrowRight')
   await leaf(page, 'author')
   await page.goto('/#projects/album')
+  const work = page.locator('.works a[aria-current=true] .work-name')
   await page.locator('#transcribe').click()
   await expect(page.locator('#book')).toHaveAttribute('data-reading', 'plain')
-  await expect(page.locator('#detail h2')).toHaveCSS('font-family', /Garamond/)
+  await expect(page.locator('.verso h2')).toHaveCSS('font-family', /Garamond/)
   await page.reload()
-  await expect(page.locator('#detail h2')).toHaveText('Album Bot')
+  await expect(work).toHaveText('Album Bot')
   await expect(page.locator('#transcribe')).toHaveAttribute('aria-pressed', 'true')
   await page.locator('#transcribe').click()
-  await expect(page.locator('#detail h2')).toHaveCSS('font-family', /Textura/)
+  await expect(page.locator('.verso h2')).toHaveCSS('font-family', /Textura/)
   // WebKit can resolve the prior font set's ready promise before the next layout.
   await expect.poll(() => page.evaluate(() =>
     [...document.fonts]

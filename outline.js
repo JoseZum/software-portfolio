@@ -89,13 +89,10 @@ function menuFor(chapters, key, t) {
 function body(page, opening, openings, t, key, chapters, style) {
   const first = page.side === 'left'
   const number = roman(opening.number)
-  if (page.source === 'blank') return ''
+  // The leaf facing the list of works stays empty for now (2026-12-21).
+  if (page.source === 'blank' || projectPage(page)) return ''
   if (page.source === 'armorial' && page.symbols) return armorialPage(page.side,page)
-  if (page.map) {
-    if (!first) return mapLeaf(page.map, t)
-    const works = openings.find(o => o.pages.some(projectPage))
-    return projectPlates.get(page.map)(t, works ? works.slug + '/' + page.map : 'contents')
-  }
+  if (page.map) return first ? projectPlates.get(page.map)(t) : mapLeaf(page.map, t)
   if (page.record) return recordLeaf(page.record,t,art)
   if (page.source === 'research' && page.plates) return researchPlates(page.side, t)
   if (page.source === 'paper') {

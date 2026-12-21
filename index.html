@@ -77,7 +77,14 @@
           return
         }
         root.dataset.phone = ''
-        document.querySelector('meta[name=viewport]').content = 'width=1000'
+        // The lit book pinches its own camera and repaints the leaves sharper as it nears them. A page
+        // zoom would only stretch the painted frame and blur it. Chrome for iOS honours user-scalable;
+        // Safari ignores it and needs its gesture and two-finger touch events refused.
+        document.querySelector('meta[name=viewport]').content = 'width=1000, user-scalable=no'
+        const own = e => { if (root.hasAttribute('data-phone')) e.preventDefault() }
+        document.addEventListener('gesturestart', own)
+        document.addEventListener('gesturechange', own)
+        document.addEventListener('touchmove', e => { if (e.touches.length > 1) own(e) }, { passive: false })
         materials('phone')
         // A book that has not opened after half a minute gives way to the flat codex.
         setTimeout(() => {

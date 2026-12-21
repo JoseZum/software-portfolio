@@ -98,13 +98,13 @@ test('The very last miniature holds the sky and every printed opening turns offl
   } finally { release() }
   await page.waitForSelector('#front-cover[data-ready]')
   const count = await page.evaluate(() => window.printed)
-  // Twelve ordinary openings plus five project variants, two leaves each.
-  expect(count).toBe(34)
+  // Eleven ordinary openings plus five project variants, two leaves each.
+  expect(count).toBe(32)
   await context.setOffline(true)
   await page.locator('#open-book').tap()
   await page.waitForSelector('#reading-guide[data-show]')
   const next = page.locator('[data-leaf="1"]')
-  for (let chapter=1; chapter<12; chapter++) {
+  for (let chapter=1; chapter<11; chapter++) {
     await next.tap()
     await next.tap()
     await still(page,chapter)
@@ -300,10 +300,11 @@ test('Edge swipes, interrupted touches and links stay on the requested leaf', as
   await swipe(.28,.8)
   await still(page)
   expect((await camera(page)).side).toBe(-1)
+  // The page facing the list is empty for now, so choosing a work keeps the list in view.
   await page.locator('.works a[href="#projects/album"]').tap()
-  await expect(page.locator('#detail h2')).toHaveText('Album Bot')
+  await expect(page.locator('.works a[aria-current=true]')).toHaveAttribute('href', '#projects/album')
   await still(page)
-  expect((await camera(page)).side).toBe(1)
+  expect((await camera(page)).side).toBe(-1)
   await page.evaluate(() => { location.hash = 'contents' })
   await opening(page,'index')
   await still(page)
@@ -321,13 +322,10 @@ test('Edge swipes, interrupted touches and links stay on the requested leaf', as
   expect(await page.evaluate(() => [scrollX,scrollY,window.__codex.gl.getError()])).toEqual([0,0,0])
 })
 
-test('The map link frames the chart directly and shields do not turn the page', async ({ page }) => {
-  await page.goto('/#projects/ufc')
+test('Shields on a chart do not turn the page', async ({ page }) => {
+  await page.goto('/#projects-folio-5')
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'))
   await touch(page, [[[.85,.5],[.22,.5]]])
-  await still(page)
-  await page.locator('#detail .map-link').tap()
-  await opening(page, 'projects-folio-5')
   await still(page, 4)
   expect((await camera(page)).side).toBe(1)
   await page.locator('.mappa-station .mappa-crest').last().tap()
@@ -335,18 +333,12 @@ test('The map link frames the chart directly and shields do not turn the page', 
   await page.locator('.mappa-station .mappa-town').last().tap()
   await expect(page.locator('.mappa-legend')).toContainText('Select a shield')
   expect((await camera(page)).side).toBe(1)
-  await touch(page, [[[.26,.49],[.78,.49]]])
-  await still(page)
-  await page.locator('.election-return').tap()
-  await opening(page, 'projects')
-  await still(page, 2)
-  expect((await camera(page)).side).toBe(1)
-  await expect(page.locator('#detail h2')).toHaveText('UFC Picks')
+  await opening(page, 'projects-folio-5')
 })
 
 // Only a real iPhone enlarges the text. Chrome for iOS asks for it on body, as here; the leaves keep their set size.
 test('The painted leaves keep their type size whatever text size the phone asks for', async ({ page }) => {
-  await page.goto('/#systems')
+  await page.goto('/#research')
   await page.evaluate(() => { document.body.style.webkitTextSizeAdjust = '130%' })
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'))
   // Chrome reports none as 100%.
@@ -389,4 +381,27 @@ test('?flat keeps the flowing codex on a phone', async ({ page }) => {
   expect(await page.evaluate(() => [document.documentElement.hasAttribute('data-phone'), innerWidth])).toEqual([false, 412])
   await page.waitForTimeout(500)
   await expect(page.locator('html')).not.toHaveClass(/gl/)
+})
+
+// A page zoom only stretches the painted frame and blurs it. The book's own pinch repaints the
+// leaves sharper, so the page refuses every two-finger move (Safari ignores user-scalable=no).
+test('A pinch zooms the book, never the page', async ({ page }) => {
+  await page.goto('/#author')
+  await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'))
+  expect(await page.locator('meta[name=viewport]').getAttribute('content')).toContain('user-scalable=no')
+  await page.evaluate(() => {
+    window.refused = []
+    addEventListener('touchmove', e => refused.push(e.touches.length + ':' + e.defaultPrevented))
+  })
+  const cdp = await page.context().newCDPSession(page)
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth * visualViewport.scale, h: innerHeight * visualViewport.scale }))
+  const at = (x, y, id) => ({ x: x * w, y: y * h, id })
+  const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const before = (await camera(page)).zoom, scale = await page.evaluate(() => visualViewport.scale)
+  await send('touchStart', at(.45, .5, 1), at(.55, .5, 2))
+  for (let i = 1; i <= 6; i++) await send('touchMove', at(.45 - i * .05, .5, 1), at(.55 + i * .05, .5, 2))
+  await send('touchEnd')
+  expect(await page.evaluate(() => refused.every(r => r === '2:true') && refused.length > 0)).toBe(true)
+  expect((await camera(page)).zoom).toBeLessThan(before)
+  expect(await page.evaluate(() => visualViewport.scale)).toBe(scale)
 })
