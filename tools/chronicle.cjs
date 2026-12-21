@@ -19,9 +19,8 @@ const grad=(id,colors,vertical=false)=>`<linearGradient id="${id}" x2="${vertica
 const gradients=grad('stone',[shade,stone,pale,stone,shade])+
   grad('metal',['#4c5364','#bac8d5','#fffff8','#b6c5d3','#808ca1','#566176','#e4eaf2','#fbffff','#647589'])+
   grad('gilt',['#8e5328','#f7d47a','#fff1a7','#ce802d','#995322','#e9b552','#fff4ad','#985623'])+
-  grad('roof',['#263950','#7b91a8','#516a89','#30435c','#1e2738'])+
-  grad('lacquer',['#651b1c','#c8352d','#fb7853','#a22a21','#692322'])+
-  grad('bone',['#9b7d58','#fff6cd','#fffbee','#edcc94','#ab8055'])
+  grad('roof',['#263950','#7b91a8','#516a89','#30435c','#1e2738'])
+
 const lancet=(x,y,s=1)=>at(x,y,s,d('M0 0V-14Q0 -20 4 -24Q8 -20 8 -14V0Z','#4a4140',ink,1.4)+line('M4 0V-15M0 -9H8M-1 2H10',pale,1.1))
 const mason=(w,h)=>faint(.6,loop(Math.floor(h/6),i=>at(0,i*6,1,line('M0 0h'+w+' M'+(i%2?5:11)+' 0v5','#886749',.85)+
   loop(Math.floor(w/14),j=>line('M'+(j*14+(i%2?3:9))+' 0v6','#835c40',.7)))))
@@ -155,83 +154,9 @@ function script(){
     'M35 48L83 41 90 47 39 53Z','M41 58L48 59 74 54 82 59 79 87 72 84 50 87 46 91ZM50 64L51 80 72 77 73 61Z']))
 }
 
-const metal='url(#metal)', gilt='url(#gilt)'
-function cup(){
-  const letters={
-    C:'M8 1Q0 -2 0 6T8 11',R:'M0 12V0H4Q11 3 4 6H1L8 12',T:'M0 0H8M4 0V12',
-    W:'M0 0L2 12 4 5 6 12 8 0',H:'M0 0V12M8 0V12M0 6H8',A:'M0 12L4 0 8 12M2 8H6',
-    K:'M0 0V12M8 0L0 6 8 12',O:'M4 0Q8 0 8 6T4 12Q0 12 0 6T4 0Z',N:'M0 12V0L8 12V0'}
-  const inscribe=(s,y,sz)=>at(0,y,sz,[...s].map((c,i)=>{
-    const x=(i-(s.length-1)/2)*11.3
-    return at(x-4,-.0025*x*x,1,line(letters[c],'#343545',1.9),-x*.26)
-  }).join(''))
-  const floret=spot(0,0,7,blue)+loop(4,i=>at(0,0,1,d('M0 0Q-5 -6 0 -6Q5 -6 0 0',gold,ink,.7),90*i))+spot(0,0,1.6,red)
-  const handle=d('M65 70Q95 26 117 51C144 80 92 99 86 122Q81 147 68 148L63 132Q74 136 76 125C77 92 122 86 112 63Q100 47 74 90Z',gilt,ink,2.3)+
-    line('M80 125C81 94 134 80 117 57Q103 39 82 68',pale,2.2)+at(113,57,1.35,floret)+
-    d('M90 105Q112 95 117 112Q104 103 93 116Q108 115 109 129Q95 119 85 126Z',gilt)+
-    d('M80 62Q86 43 104 34L91 33Q107 19 125 31Q116 34 115 43Q98 40 80 62Z',gilt)
-  return at(136,0,1,
-    wash('M-113 310Q-76 294 43 294L124 308Q60 326 -113 310Z','#624530',.24)+
-    handle+mirror(handle)+
-    d('M-83 286Q-72 273 -47 267Q-12 248 -12 218V164H12V218Q14 253 57 271Q98 281 79 300C66 318 -56 319 -78 300Z',metal,ink,2.7)+
-    d('M-83 285Q-70 302 0 302T83 285L80 302Q28 329 -76 304Z',gilt,ink,2)+
-    line('M-77 296Q-13 323 78 296',pale,2.2)+
-    loop(9,i=>at((i-4)*16,284-((i-4)**2)*.6,.82,floret))+
-    loop(9,i=>line('M'+((i-4)*3)+' 243Q'+((i-4)*5)+' 263 '+((i-4)*15)+' 270','#6e583b',1.55))+
-    d('M-19 170H18L22 181Q15 187 9 188L25 199 28 211 12 224 18 233 -19 233 -13 224 -29 209 -24 197 -10 189 -22 181Z',gilt,ink,2.3)+
-    at(0,206,1.85,floret)+at(19,205,.98,floret)+at(-19,205,.98,floret)+
-    d('M-87 32Q-68 25 -58 60Q-73 154 -13 176H13Q76 149 62 54L87 31Z',metal,ink,2.4)+
-    loop(9,i=>at((i-4)*13,122,1,d('M-7 0Q-4 35 '+(4-i)*10+' 48Q7 33 7 0Z',metal,'#524533',1.4),(i-4)*2))+
-    d('M-88 28Q-90 39 -73 51L-68 103Q-70 130 0 136Q65 130 68 103L73 51Q88 38 88 28Q0 5 -88 28Z',metal,ink,2.65)+
-    d('M-88 28Q-89 11 0 10T88 28Q83 48 0 47T-88 28Z',gilt,ink,2.6)+
-    d('M-79 26Q-39 5 78 25Q74 39 0 39T-79 26Z','#6b4e37')+
-    d('M-76 47Q0 66 76 46L75 56Q0 78 -75 56Z',gilt)+
-    d('M-68 105Q0 126 68 105L66 117Q0 139 -67 117Z',gilt)+
-    loop(13,i=>spot(-66+i*11,60-.002*(-66+i*11)**2,2.6,i%2?red:blue))+
-    inscribe('CRTW',72,1.62)+inscribe('HACKATHON',98,1.08)+
-    loop(7,i=>at(-48+i*16,121-((3-i)**2)*.74,.65,floret)))
-}
-function chess(){
-  // A carved walnut board in a shallow three-quarter view, with red
-  // and bone men resting on the same perspective grid as the squares.
-  const xy=(a,b)=>[106+a*32.6-b*10.7+a*b*.85,69+a*5.4+b*19.1+a*b*.2]
-  const poly=(v,fill,w=1.4)=>d('M'+v.map(p=>p.join(' ')).join('L')+'Z',fill,ink,w)
-  const quad=(x,y,w,h,fill)=>poly([[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(pt=>xy(...pt)),fill)
-  const board=wash('M3 243L98 150 391 202 321 291 278 308 18 268Z','#795132',.35)+
-    d('M3 230L110 86 382 111 382 134 348 306 3 251Z','#764327',ink,3)+
-    line('M5 244L347 298 380 126M349 286V304',gold,3.3)+
-    quad(-.36,-.38,8.72,8.76,'#c18342')+
-    loop(64,i=>quad(i%8,Math.floor(i/8),1,1,(i+Math.floor(i/8))%2?'#903b2d':'#f9dfad'))+
-    loop(18,i=>spot(...xy(-.08+i*.46,8.19),2.37,i%2?blue:gold))
-  function man(a,b,col,type){
-    const [x,y]=xy(a+.5,b+.5)
-    const fill=col?'url(#lacquer)':'url(#bone)',dark=col?'#5a231b':'#715637'
-    const foot=d('M-16 -6Q-8 -10 -9 -17L-7 -32H7L9 -18Q9 -10 16 -6V0Q3 9 -16 0Z',fill,ink,2.35)+
-      line('M-14 -6Q0 0 14 -6M-10 -13H10M-8 -28H8',dark,1.7)
-    const head={
-      pawn:spot(0,-38,10,col?red:pale,ink,2.2)+line('M-6 -38Q-6 -44 -1 -44',brass,2),
-      rook:d('M-11 -16L-13 -47 -18 -52V-65H-10V-58H-4V-65H4V-58H10V-65H18V-51L13 -45 11 -16Z',fill,ink,2.3)+line('M-14 -49H15M-9 -43H10M0 -36V-26',dark,2.8),
-      knight:d('M-13 -19Q-16 -29 -4 -51L-20 -44 -25 -51 -11 -69 -12 -80 0 -73Q24 -70 16 -18Z',fill,ink,2.4)+
-        line('M4 -68Q19 -59 9 -23M8 -63L16 -65M12 -58L18 -60M13 -53L19 -55M13 -48L19 -49M-23 -53L-5 -59 -2 -52',dark,2)+spot(-8,-63,2.1,ink),
-      king:d('M-12 -24Q-2 -40 -9 -57L-15 -69 0 -82 15 -68 9 -57Q2 -43 12 -24Z',fill,ink,2.3)+
-        d('M-14 -56L-20 -78 -8 -70 0 -84 8 -70 21 -78 13 -56Z',gilt)+line('M0 -95V-78M-7 -89H7',ink,3)+spot(0,-63,4,red)
-    }[type]
-    return at(x,y,.77+b*.047,wash('M-16 1Q-8 -7 35 -5L17 6 -13 6Z',ink,.44)+foot+head)
-  }
-  return board+[[0,0,1,'rook'],[4,0,1,'king'],[7,1,1,'rook'],[2,2,1,'pawn'],[5,2,1,'pawn'],
-    [1,3,1,'knight'],[6,4,0,'pawn'],[3,5,0,'pawn'],[4,5,0,'knight'],[1,6,0,'king'],[7,7,0,'rook']].map(args=>man(...args)).join('')
-}
-
-// A pair of short acanthus sprays flanking each rubric.
-function sprays(){
-  const sprig=line('M5 47Q57 13 102 35C133 58 146 25 132 17C115 7 111 25 121 25M40 31C19 37 9 9 30 12Q40 14 34 21',ink,2.4)+
-    d('M52 29C68 18 67 3 94 7Q85 10 82 18Q104 11 111 21Q90 18 80 25L94 28Q66 26 52 29Z',blue)+
-    d('M41 36Q63 31 88 41Q74 42 80 56L64 48Q58 55 51 54Q55 45 41 36Z',red)+
-    line('M59 28Q70 21 82 18M53 39L67 45',brass,2.3)+
-    d('M133 39Q149 23 162 36Q153 35 148 44Q146 40 133 39Z',gold)+
-    spot(122,24,4.3,gold)+spot(34,20,4,red)+spot(100,50,4,gold)+spot(8,46,3.5,gold)
-  return at(0,0,1,sprig)+at(760,0,1,mirror(sprig))
-}
+const pen={d,line,at,mirror,spot,faint,wash,loop,rnd,ink,pale,stone,shade,gold,brass,blue,red,grey,turret,tree}
+const annals=require('./annals.cjs')(pen)
+const voyage=require('./voyage.cjs')({...pen,castile,york,temple,pine})
 
 // Keep the reader free of filter work. Print at twice the final resolution
 // and soften the nib with the same laid-paper grain across the opening.
@@ -259,12 +184,13 @@ async function print(name,w,h,draw,pixels) {
     out[i+3]=data[j+3]*(.98-.24*loss)
   }
   await sharp(out,{raw:{width,height,channels:4}}).resize(pixels)
-    .webp({quality:88,alphaQuality:67,smartSubsample:true,effort:6})
+    .webp({quality:name==='script'?88:82,alphaQuality:67,smartSubsample:true,effort:6})
     .toFile(path.resolve(__dirname,'../art/chronicle-'+name+'.webp'))
 }
 async function build(){
-  for(const args of [['castile',340,245,castile,760],['york',340,245,york,760],
-    ['temple',340,245,temple,760],['script',270,99,script,430],
-    ['cup',272,330,cup,670],['chess',397,314,chess,820],['sprays',760,64,sprays,1050]])await print(...args)
+  for (const [name,draw] of [['annals',annals],['voyage',voyage]]) {
+    if(!process.argv[2] || process.argv[2]===name) await print(name,600,700,draw,1440)
+  }
+  if(!process.argv[2]) await print('script',270,99,script,430)
 }
 build().catch(error=>{console.error(error);process.exitCode=1})

@@ -53,6 +53,8 @@ test('Illustrated index, keyboard, history and language', async ({ page }) => {
   await expect(page.locator('.tongues h3 img')).toHaveAttribute('alt','日本語')
   await expect(page.locator('.contest')).toContainText('6.º en Costa Rica')
   await expect(page.locator('.hackathon')).toContainText('Top 2')
+  await expect(page.locator('.honours .standard')).toHaveText('TuringComputable')
+  await expect(page.locator('.chronicle .scene')).toHaveCount(2)
   await page.locator('.next').click()
   await leaf(page, 'index')
   await page.goto('/sources.html')

@@ -1959,50 +1959,54 @@ a.addition { color: var(--rubric); text-decoration: underline; text-underline-of
   .illuminated .contents-turn { left: 33%; bottom: 10cqw; }
 }
 
-/* The last opening. Alternate the miniatures so that the stone walls
-   of the first two cities lead into the pen strokes of the temple. */
+/* The voyage and the tournament annals share a 600 × 700 writing area.
+   Preserve the coasts and margins when switching script or language. */
 .chronicle {
   position: absolute;
-  inset: 7.2cqw 6.5cqw 12cqw;
-  font: 400 3.85cqw/1.13 var(--body);
+  top: 4.6cqw;
+  left: 4cqw;
+  width: 92cqw;
+  aspect-ratio: 6/7;
+  color: #30231b;
+  font: 400 3.52cqw/1.12 var(--body);
+}
+.chronicle > * { position: absolute; }
+.chronicle .scene { inset: 0; width: 100%; }
+.chronicle h2 { top: 1.3%; left: 4%; font-size: 8.6cqw; }
+.chronicle h2::first-letter, .tongues h3::first-letter { color: var(--rubric); }
+.tongues h3 { font: 400 5.8cqw/1.08 var(--display); }
+.tongues p { margin-top: .65cqw; }
+.tongues .castile { top: 37.3%; left: 3%; transform: rotate(-3deg); }
+.tongues .york { top: 39.6%; right: 4%; width: 28cqw; text-align: right; transform: rotate(2deg); }
+.tongues .japan { top: 80.4%; left: 3.8%; }
+.tongues .japan img { width: 23.7cqw; }
+.tongues .japan p { margin-top: 1.5cqw; }
+.honours h2 { font-size: 8.2cqw; }
+.honours .year {
+  top: 3.8%; right: 15.7%;
+  font: 400 4cqw/1 var(--hand);
+  color: var(--rubric);
+}
+.honours .year span { font: italic 3.28cqw/1 var(--body); }
+.honours p { text-align: left; text-wrap: pretty; }
+.honours strong { white-space: nowrap; }
+.honours time, .honours strong { color: var(--rubric); font-weight: 400; }
+.honours p time { font: 400 4.1cqw/1 var(--display); }
+.honours b { color: var(--blue); font-weight: 400; }
+.honours .hackathon { top: 46.2%; left: 3.8%; width: 92.6%; font-size: 3.54cqw; }
+.honours .standard {
+  left: 48%; top: 62.2%; width: 35.6%;
+  color: #532519;
   text-align: center;
-  color: #372319;
+  font: 400 3.28cqw/1.1 var(--display);
+  transform: rotate(-1deg);
 }
-.chronicle header { position: relative; margin-bottom: 1.7cqw; }
-.chronicle header img { position: absolute; width: 100%; top: .7cqw; }
-.chronicle h2 { font-size: 7.55cqw; color: var(--rubric); }
-.chronicle section {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 32.3cqw;
-}
-.chronicle section:nth-of-type(even) { flex-direction: row-reverse; }
-.chronicle section > div { width: 41cqw; }
-.chronicle section > img { width: 45cqw; }
-.chronicle h3 {
-  font: 400 6.05cqw/1.05 var(--display);
-  margin-bottom: 1.45cqw;
-}
-.chronicle h3::first-letter { color: var(--rubric); }
-.chronicle h3 img { margin-inline: auto; width: 22cqw; }
-.chronicle p { text-wrap: balance; }
-.chronicle .placing { color: var(--rubric); font: 400 4.6cqw/1.05 var(--body); margin: 1.7cqw 0; }
-.chronicle .date { font: italic 3.12cqw/1.1 var(--body); margin-top: 2cqw; color: var(--blue); }
-.honours { font-size: 3.58cqw; }
-.honours section { height: 47.8cqw; }
-.honours .hackathon > img { width: 36cqw; margin-left: 1.8cqw; }
-.honours .hackathon > div { width: 47cqw; }
-.honours .hackathon h3 { font-size: 4.95cqw; }
-.honours .contest > div { width: 39cqw; }
-.honours .contest > img { width: 47cqw; }
-#book[data-reading='plain'] .chronicle h2 { font-size: 6.2cqw; }
-#book[data-reading='plain'] .chronicle .hackathon h3 { font-size: 4.5cqw; }
+.honours .manicule { left: 14.5%; top: 59.9%; width: 15%; transform: scaleX(-1) rotate(-17deg); }
+.honours .contest { left: 4.3%; top: 68%; width: 32.7%; transform: rotate(-2deg); }
+#book[data-reading='plain'] .chronicle h2 { font-size: 7.4cqw; }
 @media (max-width:930px) {
   .leaf.languages .ink { min-height: 143cqw; }
   .chronicle { top: 13cqw; }
-  .chronicle section { height: 35cqw; }
-  .honours section { height: 52cqw; }
 }
 
 /* A roll of arms. Each inscription travels with the paint below it. */

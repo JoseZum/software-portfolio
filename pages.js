@@ -408,40 +408,35 @@ function research(t) {
 }
 
 function chronicle(t) {
-  const heading = label => `<header>${art('chronicle-sprays')}<h2>${label}</h2></header>`
-  const language = (name, lang, level, place) => `<section>
-    ${art('chronicle-'+place)}
-    <div><h3 lang="${lang}">${name}</h3><p>${level}</p></div>
+  const inscription = (place, lang, name, level) => `<section class="ink-aside ${place}">
+    <h3 lang="${lang}">${name}</h3><p>${level}</p>
   </section>`
   const japanese = `<img src="${asset('art/chronicle-script.webp')}" alt="日本語" draggable="false">`
+  const scene = (name, alt) => `<img class="scene" src="${asset('art/chronicle-'+name+'.webp')}" alt="${alt}" draggable="false">`
   return [
     `<article class="chronicle tongues">
-      ${heading(t('Languages','Idiomas'))}
-      ${language('Español','es',t('Native language','Lengua materna'),'castile')}
-      ${language('English','en',t('Full professional proficiency','Dominio profesional pleno'),'york')}
-      ${language(japanese,'ja',t('JLPT N5 · Certified','JLPT N5 · Certificado'),'temple')}
+      <h2>${t('Languages','Idiomas')}</h2>
+      ${scene('voyage',t(
+        'A ship under full sail passes between the Alcázar of Segovia and York Minster, bound for a temple on the far shore.',
+        'Un barco a toda vela pasa entre el Alcázar de Segovia y la catedral de York rumbo a un templo en la orilla lejana.'))}
+      ${inscription('castile','es','Español',t('Native language','Lengua materna'))}
+      ${inscription('york','en','English',t('Full professional proficiency','Dominio profesional pleno'))}
+      ${inscription('japan','ja',japanese,t('JLPT N5 · Certified','JLPT N5 · Certificado'))}
     </article>`,
     `<article class="chronicle honours">
-      ${heading(t('Distinctions','Distinciones'))}
-      <section class="hackathon">
-        ${art('chronicle-cup')}
-        <div>
-          <h3 lang="en">Costa Rica Tech Week<br>Hackathon</h3>
-          <p class="placing">Top 2</p>
-          <p>${t('With BILO, you swipe through homes for rent.', 'Con BILO, deslizás para explorar viviendas en alquiler.')}</p>
-          <p class="date"><time datetime="2026-05">${t('May','Mayo')} · MMXXVI</time></p>
-        </div>
-      </section>
-      <section class="contest">
-        ${art('chronicle-chess')}
-        <div>
-          <h3>ICPC</h3>
-          <p>${t('Latin America Regional Finals','Final regional de Latinoamérica')}</p>
-          <p class="placing">${t('6th in Costa Rica','6.º en Costa Rica')}</p>
-          <p>${t('Team','Equipo')}<br>TuringComputable</p>
-          <p class="date"><time datetime="2026-11">${t('November','Noviembre')} · MMXXVI</time></p>
-        </div>
-      </section>
+      <h2>${t('Distinctions','Distinciones')}</h2>
+      <time class="year" datetime="2026" lang="la">Anno <span>MMXXVI</span></time>
+      ${scene('annals',t(
+        'A herald sounds his trumpet beneath three tournament banners. BILO flies second. Below, three scholars gather round a geometric proof.',
+        'Un heraldo toca la trompeta bajo tres pendones de torneo. BILO ocupa el segundo lugar. Abajo, tres eruditos se reúnen en torno a una demostración geométrica.'))}
+      <p class="hackathon">${t(
+        '<time datetime="2026-05">In May</time> we built <b>BILO</b> so renters could swipe through listings. We placed in the <strong>Top 2</strong> at the Costa Rica Tech Week Hackathon.',
+        '<time datetime="2026-05">En mayo</time> creamos <b>BILO</b> para buscar alquileres deslizando el dedo. Quedamos en el <strong>Top 2</strong> de la hackathon de Costa Rica Tech Week.')}</p>
+      <span class="standard ink-aside">TuringComputable</span>
+      ${art('exo-hand','manicule')}
+      <p class="contest ink-aside">${t(
+        '<time datetime="2026-11">In November</time> we represented TEC at the <b>ICPC</b> Latin America Regional Finals. We placed <strong>6th in Costa Rica</strong>.',
+        '<time datetime="2026-11">En noviembre</time> nuestro equipo representó al TEC en la final latinoamericana del <b>ICPC</b> y quedó <strong>6.º en Costa Rica</strong>.')}</p>
     </article>`,
   ]
 }
