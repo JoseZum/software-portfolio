@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" /><base href="/medieval/b-2e36e2122c/" />
+    <meta charset="utf-8" /><base href="/medieval/b-80d7488fb6/" />
     <!-- jose-zumbado.com serves the book at /medieval and drops trailing slashes. Restore the slash so relative URLs and #links resolve inside /medieval/. The published copy names its build folder in <base> (tools/publish.cjs). -->
     <script>if (location.pathname === '/medieval') history.replaceState(null, '', '/medieval/' + location.search + location.hash)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -2243,6 +2243,14 @@ a.addition { color: var(--rubric); text-decoration: underline; text-underline-of
 #songWord { cursor:text; font:inherit; color:inherit; padding:2px 8px; background:#fbefd28c; border:1px solid #7e421a85; }
 #songbook label { display:grid; grid-template-columns: 30% 1fr; align-items:center; font-size:16px; margin-top:6px; }
 .song-caption { display:flex; justify-content:space-between; margin-left:30%; font:italic 14px Fell,serif; }
+/* Only the owner sees these: whether each song plays for readers, its place, and the music itself. */
+#songbook .song-rule { display:flex; gap:8px; margin:0 0 2px; }
+#songbook :is(.song-rule, .song-admin) input { width:auto; min-height:0; }
+#songRule { min-height:1.25em; margin:0 0 6px; }
+.song-admin { display:flex; justify-content:flex-end; align-items:center; gap:4px; margin:-5px 0 3px; }
+#songbook .song-admin label { display:flex; gap:5px; margin:0 6px 0 0; font:italic 14px Fell,serif; }
+#songList .song-admin button { display:block; width:30px; min-height:0; height:26px; text-align:center; color:#612512; }
+.song-admin button:disabled { opacity:.3; }
 @media(max-width:440px) {
   #songbook { padding:18px 19px 22px; font-size:16px; }
   #songbook h2 { font-size:7vw; }

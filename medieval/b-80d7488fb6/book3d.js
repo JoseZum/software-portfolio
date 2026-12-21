@@ -1808,7 +1808,7 @@ export function startBook(env) {
     }
     if (phone && !relang) {
       const slug = location.hash.slice(1).split('/')[0]
-      const detail = env.key() && spread.querySelector('[data-work]') && !spread.querySelector('.project-plate')
+      const detail = env.key() && spread.querySelector('[data-work] #detail') && !spread.querySelector('.project-plate')
       const returning = previous === current + 1 && !env.key()
       leafView.side = target?.side ?? (e.detail.focusRight || slug === 'contents' || detail || returning ? 1 : -1)
       if (leafView.mode !== 'whole') leafView.mode = 'leaf'
@@ -2539,8 +2539,6 @@ export function startBook(env) {
       const sound = e.target.closest('#sound')
       if (sound) queueLive(sound)
     })
-    // iOS keeps its own pinch unless the gesture is refused.
-    document.addEventListener('gesturestart', (e) => e.preventDefault())
   }
   window.addEventListener('pointerup', onUp)
   window.addEventListener('pointercancel', () => {
