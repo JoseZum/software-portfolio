@@ -252,7 +252,7 @@ void face(sampler2D col, sampler2D hgt, sampler2D mat, sampler2D skin, sampler2D
   // A light ground under opaque map pigment keeps the river and trees
   // distinct under the lamp. The margins still show the unprimed skin.
   m = textureGrad(mat, uv, dx, dy).r;
-  c = mix(c, vec3(.96,1.,1.035), primer * smoothstep(.50,.62,m));
+  c = mix(c, vec3(.96,1.,1.035), primer * smoothstep(.31,.62,m));
   c *= toGamma(textureGrad(col, uv, dx * .62, dy * .62).rgb);
   alb = toLinear(mix(c, overlay(c, grain), .24));
   h = heightAt(hgt, uv, dx, dy);

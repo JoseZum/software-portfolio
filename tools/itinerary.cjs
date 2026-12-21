@@ -98,15 +98,18 @@ function ground() {
 // Strips of tilled land. Each holding has its own direction and headland.
 function holding(x,y,angle,w,h,rows) {
   at(x,y,1,angle,()=>{
-    const a=between(-28,32)
+    // The same cropped headland is shared across strips, like a furlong
+    // bounded by two footpaths. The distant end can narrow to a wedge.
+    const a=between(-31,37), left=between(-.4,.36), right=between(-.54,.36)
+    const side=(u,v)=>u+(u?right:left)*v+(u?9:-7)*Math.sin(v*.04)
     const edge=(u,v)=>v+Math.sin(Math.PI*u/w)*a*(.55+.4*v/h)
     const t=h/rows
     for(let i=0;i<rows;i++) {
-      const x0=between(-20,15),x1=w+between(-24,15)
-      const y0=t*i,y1=y0+t-2
-      const stroke=(v)=>`M${x0} ${edge(x0,v)}Q${w/2} ${v+2*(edge(w/2,v)-v)} ${x1} ${edge(x1,v)}`
-      pen(stroke(y0)+`L${x1} ${edge(x1,y1)}Q${w/2} ${y1+2*(edge(w/2,y1)-y1)} ${x0} ${edge(x0,y1)}Z`,
-        choice(['#e1b067be','#f9e688df','#b4b863a6','#ffffbba1','#ddc780bf','#cad686bd']),'#77502e8a',.9)
+      const y0=t*i,y1=y0+t-1.5
+      const x0=side(0,y0),x1=side(w,y0)
+      const stroke=(v)=>`M${side(0,v)} ${edge(side(0,v),v)}Q${w/2} ${v+2*(edge(w/2,v)-v)} ${side(w,v)} ${edge(side(w,v),v)}`
+      pen(stroke(y0)+`L${side(w,y1)} ${edge(side(w,y1),y1)}Q${w/2} ${y1+2*(edge(w/2,y1)-y1)} ${side(0,y1)} ${edge(side(0,y1),y1)}Z`,
+        choice(['#d9a966a8','#ebd792da','#b0b176ac','#faf6be9b','#d6b678bc','#c2c191be']),'#79523688',.95)
       for(let y=y0+3;y<y1;y+=between(3,5)) {
         g.setLineDash([between(3,20),between(.1,4)])
         pen(stroke(y),null,choice(['#86623f56','#fff9c2a1','#96612a54']),between(.65,1.55))
@@ -120,20 +123,15 @@ function holding(x,y,angle,w,h,rows) {
   })
 }
 const holdings = [
-  [260,187,-.56,93,110,7],[171,258,-.13,94,79,4],[664,818,-.72,128,76,5],
-  [95,302,.39,155,98,7],[168,368,-.18,96,77,5],[251,438,.62,103,75,6],
-  [543,270,-.32,153,61,5],[656,296,.22,121,85,7],[746,207,.45,91,126,6],
-  [783,873,.92,94,114,6],[220,842,.14,225,120,9],[443,888,-.43,128,113,7],
-  [576,804,-.27,84,73,5],[807,460,-.64,128,60,4],[758,46,.16,160,94,7],
-  [-10,142,.71,135,97,7],[125,193,.85,110,106,7],[62,351,-.37,155,90,6],
-  [281,347,-.33,126,105,8],[371,193,-.25,134,98,6],[445,270,-.32,171,59,4],
-  [509,115,-.62,140,106,7],[660,99,.04,122,125,8],[778,354,-.60,129,85,6],
-  [707,467,-.17,151,66,4],[586,355,.31,86,98,5],[412,480,-.71,96,90,6],
-  [47,520,.44,143,118,5],[115,685,.25,169,128,8],[65,888,-.97,154,79,6],
-  [268,648,-.45,152,71,5],[443,797,-.3,132,114,8],[532,688,.65,131,74,5],
-  [657,673,-.25,152,78,5],[801,712,.34,137,100,7],[735,844,-.78,99,58,5],
-  [610,899,.49,155,92,6],[916,498,-.72,120,80,5],
+  [107,300,.29,96,68,4],[161,397,-.25,118,74,5],[262,449,.58,82,61,4],
+  [282,339,-.28,111,73,5],[376,196,-.32,110,100,5],[455,264,-.34,125,68,4],
+  [518,108,-.54,127,78,4],[635,90,.08,100,81,6],[793,341,-.46,78,90,6],
+  [695,469,-.18,140,55,4],[411,488,-.72,74,65,4],[88,505,.34,79,50,4],
+  [142,666,.65,69,87,4],[105,853,-.95,84,69,5],[196,781,.28,60,107,5],
+  [418,878,-.44,111,67,4],[489,803,-.15,95,61,4],[641,792,-.82,128,94,4],
+  [696,689,-.27,110,67,4],[788,714,.26,101,91,6],[718,843,-.78,97,50,4],
 ]
+const settlements = [['school',249,305,225],['hall',726,437,220],['castle',351,801,295]]
 
 // Each path below is also used to reserve its clearing in the forest mask.
 const river='M940-30C873 62 976 127 891 164S949 208 911 298S1008 421 952 476C887 531 876 583 777 569S647 507 558 546C472 585 398 515 332 531S295 637 212 632C131 630 155 554 94 597S120 725 68 747S30 833-28 846'
@@ -174,7 +172,9 @@ const tracks=[
   'M205 773Q222 738 257 749L332 788',
   'M-10 459C52 497 75 407 131 451S214 407 235 476',
 ]
-const pilgrimage='M249 282C263 333 313 328 352 310S414 271 453 309Q489 361 532 351C597 334 588 413 655 423Q708 433 727 412C760 467 652 439 622 485C607 513 552 489 563 555C574 609 494 596 497 647S566 728 477 758Q388 770 357 796'
+// The surveyor follows the lower terraces, skirts the court and crosses
+// the old ford. Enter the city by the south gate, clear of its outer wall.
+const pilgrimage='M249 288Q248 308 270 314C307 335 349 304 365 306C398 306 409 274 451 299C470 311 468 332 502 340L543 351C586 359 575 398 624 415Q665 436 726 427C712 447 678 440 651 461L624 483C597 506 556 494 563 551C572 602 510 594 509 645Q507 662 518 687C532 725 486 742 464 773S374 830 351 791'
 function pathMask() {
   const ctx=createCanvas(1000,1000).getContext('2d')
   ctx.lineJoin='round'
@@ -188,10 +188,10 @@ function pathMask() {
 
 // The rows of pollarded oaks and firs are overprinted back to front.
 function tree(x,y,k,pine) {
-  const shade=wash(x,y,73)+rand()*.45
-  const bright=shade>.45
-  const dark=shade<.06
-  const crown=bright?'#adb277':dark?'#708259':'#879664'
+  const shade=wash(x,y,67)+rand()*.5
+  const bright=shade>.47
+  const dark=shade<.07
+  const crown=pine?(dark?'#496053':'#72826a'):bright?'#b9b471':dark?'#77835d':'#919963'
   at(x,y,k,between(-.16,.16),()=>{
     blob(2.8,1,8,2.45,'#473819a4')
     rule(0,0,0,-8,'#4d321d',2)
@@ -200,35 +200,57 @@ function tree(x,y,k,pine) {
       pen('M0-29L5-20 3-21 7-14 4-16 8-10 5-11 9-6 1-6-1-5-9-6-5-10-7-10-4-16-6-16-2-22-4-21Z',hue,'#4c3d2a',1.3)
       pen('M2-6L0-19M2-11L6-8M-2-12L-5-9M3-15L5-13',null,'#38452e',1.1)
     }else{
-      g.scale(between(.91,1.13),between(.75,1.13))
+      g.scale(between(.83,1.23),between(.66,1.15))
       pen('M-3-4Q-9-4-9-10Q-12-14-8-17Q-9-22-5-22Q-4-26 0-24Q4-26 5-22Q10-22 9-18Q13-16 10-11Q11-6 6-6Q2-2-3-4Z',hue,'#3f3524',1.54)
       pen('M-7-15L-5-19-2-20M-4-14L-1-17 1-16M-2-22L1-23',null,'#e6deb886',1)
       pen('M1-7Q5-9 4-12M5-8Q9-13 6-15M-6-10Q-2-8 0-13M5-19L6-17',null,'#3c452ba0',1.25)
     }
   })
 }
+// Ink a different silhouette for each wood. The orchard at the ford, the
+// high fir belt and the coppiced bank do not share a planting pattern.
 const woods=[
-  // Masses of woodland on the hilltops, leaving the flood plain open.
-  [36,12,260,136],[25,213,99,157],[321,12,205,93],[517,42,134,169],
-  [864,87,81,146],[1003,291,162,179],[6,416,119,171],[115,516,194,86],
-  [372,434,155,73],[96,894,107,129],[190,965,206,63],[915,994,273,181],
-  [966,638,118,181],[698,634,165,63],[554,968,188,102],[562,754,87,84],
-  [201,647,106,46],[379,602,76,46],[486,211,77,78],[610,284,67,77],[334,385,89,117],[462,730,81,48],[432,139,52,82],[16,29,196,224],[677,10,71,95],[956,637,92,116]
+  ['M-20 32Q195-17 274 32T462 76Q469 140 393 151Q327 107 267 119T103 159L65 222-12 234Z',.81,.23],
+  ['M19 287Q109 229 77 341T137 426Q211 423 206 490T128 535Q67 490 17 516Z',.57,.09],
+  ['M294 401Q327 401 363 369C421 320 389 399 437 427Q411 469 376 452T288 503L245 468Z',.69,.05],
+  ['M406 96Q517 6 599 21Q601 85 548 107L512 185Q474 220 469 155Z',.59,.70],
+  ['M535 227Q544 203 614 177T669 230Q622 252 636 321Q599 347 586 304T535 227Z',.42,.15],
+  ['M729-17C867 34 849 120 943 148L1003 286 925 319Q848 318 855 224Q842 159 790 167T729-17Z',.8,.85],
+  ['M981 372Q909 376 850 433T865 503Q899 488 939 457L1013 467Z',.61,.17],
+  ['M584 601Q573 563 640 553T771 594Q813 634 728 643C661 652 598 697 631 715L564 733Q541 659 584 601Z',.76,.27],
+  ['M104 641Q158 629 205 656T283 635Q291 611 260 606T167 571L102 610Z',.5,.05],
+  ['M190 900C226 841 313 906 400 897L452 995 125 964 51 866Q67 785 128 788Z',.62,.58],
+  ['M461 960Q568 882 548 831T570 756Q612 727 626 833T720 940L617 997Z',.44,.09],
+  ['M882 543Q1006 529 1000 657L981 920 870 984Q760 958 778 888T880 817C929 740 814 673 882 543Z',.8,.76],
 ]
 function forest(mask) {
   const trees=[]
-  for(let y=0;y<1030;y+=5.55) for(let x=0;x<1010;x+=7.1) {
-    const u=Math.round(x+between(-5,5)),v=Math.round(y+between(-5,5))
-    const index=(v*1000+u)*4+3
-    if(mask[index] || mask[index-5*4000])continue
-    if([[247,255,85],[725,389,85],[354,721,136]].some(([a,b,r])=>((u-a)/r)**2+((v-b)/(.73*r))**2<1)) continue
-    let d=10
-    for(const [px,py,w,h] of woods) d=Math.min(d,((u-px)/w)**2+((v-py)/h)**2)
-    d+=wash(u,v,36)*.92+wash(u,v,89)*1.06+wash(u,v,14)*.41+rand()*.21
-    if(d<1||rand()<.035) {
-      if(d<.92)blob(u,v-5,7,7,'#54552ec6')
-      trees.push([u,v,d<1?between(.39,.63):between(.20,.42),wash(u,v,88)+rand()*.35>.64])
-    }
+  const clearings=[[348,419,29,20],[595,273,28,40],[655,608,30,24],[885,206,48,42],
+    [162,502,45,26],[725,870,126,90],[495,414,93,46],[475,145,42,42]]
+  const layer=createCanvas(1000,1000).getContext('2d')
+  for(const [d,density,fir] of woods) {
+    layer.fillStyle=`rgb(${Math.round(density*255)},${Math.round(fir*255)},0)`
+    layer.fill(new Path2D(d))
+  }
+  const cover=layer.getImageData(0,0,1000,1000).data
+  for(let i=0;i<27500;i++){
+    const x=Math.floor(rand()*1000),y=Math.floor(rand()*1000)
+    const p=(y*1000+x)*4
+    if(mask[p+3] || mask[p+3-6*4000])continue
+    if(settlements.some(([,u,v,w])=>((x-u)/(.46*w))**2+((y-v+.31*w)/(.31*w))**2<1))continue
+    const u=Math.round(x+wash(x,y,51)*54+wash(x,y,15)*23)
+    const v=Math.round(y+wash(y,x,55)*61+wash(y,x,18)*16)
+    if(u<0||u>999||v<0||v>999)continue
+    const k=(v*1000+u)*4
+    const thicket=cover[k]/255
+    const light=wash(x,y,48)*1.17+wash(y,x,22)*.61
+    // Open glades below bare summits and leave the water meadows in grass.
+    if(clearings.some(([a,b,w,h])=>((x-a)/w)**2+((y-b)/h)**2<1+.52*light))continue
+    if(rand()>(thicket?thicket+light:.008+Math.max(0,light-.28)*.4))continue
+    const fir=rand()<cover[k+1]/255
+    const s=thicket?between(.33,.69)+wash(x,y,109)*.21:between(.18,.42)
+    if(thicket+light>.69)blob(x,y-6,9,8,fir?'#465c41a1':'#69673c9a')
+    trees.push([x,y,s,fir])
   }
   for(const t of trees.sort((a,b)=>a[1]-b[1]))tree(...t)
 }
@@ -276,11 +298,11 @@ function roads() {
     for(const d of tracks)pen(d,null,tone,size)
   for(const [x,y,a] of [[86,462,-1.35],[266,581,-.12],[752,561,.29],[916,203,1.48],[644,800,-1.35],[923,398,1.04],[82,699,1.57]])
     bridge(x,y,a,.5)
-  for(const [size,tone] of [[12,'#88633f6a'],[9.5,'#7f4425'],[7.5,'#fff6cf']])pen(pilgrimage,null,tone,size)
+  // A double rut with a pale shoulder. Carry the rust ink down the slope in
+  // washes of different widths. The deck is painted over it at the crossing.
+  for(const [size,tone] of [[11,'#77533352'],[8.4,'#9c572f'],[6.6,'#ead29a'],[4.1,'#bb603d'],[1.6,'#993a26']])
+    pen(pilgrimage,null,tone,size)
   bridge(564,546,-.16,.74)
-  g.setLineDash([5.8,7.4])
-  pen(pilgrimage,null,'#a13119',4.2)
-  g.setLineDash([])
 }
 function farm(x,y,angle,k) {
   at(x,y,k,angle,()=>{
@@ -294,12 +316,13 @@ function farm(x,y,angle,k) {
   })
 }
 function farms() {
-  for(const [x,y,a] of [[110,264,.25],[150,456,.1],[219,470,-.27],[652,124,-.5],[842,405,.26],
-    [730,706,-.41],[684,823,.2],[238,682,.59],[394,205,-.37],[492,337,-.31],[636,440,.3],
-    [360,417,-.19],[795,765,-.23],[573,696,.34],[171,774,.26]]){
+  for(const [x,y,a] of [[130,371,.6],[220,473,-.27],[657,127,-.5],[840,410,.26],
+    [763,708,-.41],[684,823,.2],[399,204,-.37],[493,328,.38],
+    [805,766,-.23],[162,779,-.59]]){
     at(x,y,1,a,()=>{
-      for(let j=0;j<9;j++) {
-        const u=(j-4)*13, v=(j%2?-1:1)*between(9,19)
+      const count=3+Math.floor(rand()*5)
+      for(let j=0;j<count;j++) {
+        const u=(j-count/2)*13, v=(j%2?-1:1)*between(9,19)
         rule(u,0,u,v,'#aa8d56',1.1)
         farm(u,v,between(-.23,.23),between(.43,.86))
         if(rand()>.42)tree(u+10,v+2,.5,false)
@@ -321,83 +344,45 @@ function ridge(x,y,angle,width) {
     }
   })
 }
-// The dappled edges are worked in layers from the light cloud bank inward.
-// Small volutes, lead-grey undersides and a few white scallops follow the pen.
-function mist() {
-  const clouds=[]
-  for(let i=0;i<6;i++) {
-    const r=11+i*3.1
-    for(let u=0;u<1040;u+=r*1.17) {
-      for(let side=0;side<4;side++){
-        const edge=58*Math.exp(-u/142)+103*Math.exp(-(1000-u)/115)
-        const dist=10+edge+wash(u,113*side,55)*24-i*12
-        if(dist<-r)continue
-        const [x,y]=[[u,dist],[1000-dist,u],[1000-u,1000-dist],[dist,1000-u]][side]
-        clouds.push([x,y,r*between(.86,1.4),i])
-      }
+// Hills engraved in fans, with a light brow and a broken lip on the far side.
+function hill(x,y,w,h,angle) {
+  at(x,y,1,angle,()=>{
+    const brow=t=>h*(-Math.sin(t*Math.PI)*.79+.055*Math.sin(t*14)+.034*Math.sin(t*31))
+    for(let u=0;u<w;u+=between(2.5,5)){
+      const t=u/w,v=brow(t),length=Math.sin(t*Math.PI)*h*between(.83,1.43)
+      const dx=(t-.42)*length
+      rule(u-1,v-2,u+dx*.3,v-length*.38,'#fff9ca87',between(1,3))
+      const d=`M${u} ${v}q${dx*.28+2} ${length*.61} ${dx+9} ${length}`
+      pen(d,null,gradient(u,v,u+dx,v+length,'#69401a82','#7b572942','#935e2100'),between(1.5,3.5))
+      if(rand()<.72)rule(u,v,u+4,brow((u+4)/w),'#765931a0',1.2)
+      if(rand()<.31)rule(u+2,v+1,u+6+dx*.3,v+length*.53,'#5342258a',.96)
     }
-  }
-  for(const [x,y,r,i] of clouds) {
-    at(x,y,r/20,0,()=>{
-      const grey=['#d2d2c2','#b4b7b2','#959b9c','#737780','#595960','#3d3b43'][i]
-      const wash=gradient(0,-19,6,16,grey,grey,['#a09d8f','#92918c','#818080','#5f6268','#45464b','#282932'][i])
-      pen('M-20 3Q-26-8-14-12Q-11-19 1-16Q8-23 15-13Q26-12 23 0Q26 10 16 12Q12 22 0 17Q-11 21-14 13Q-24 12-20 3Z',wash,'#312d2999',1.2)
-      pen('M-16-6Q-5-16 3-8C17 9-4 16-8 6S5-7 3 4Q2 8-2 5M8 13Q17 11 17 1',null,'#30261e9a',1.04)
-      pen('M-18 4Q-17 10-11 11Q-7 19 0 14Q9 19 13 12',null,'#fff8df65',1.15)
-    })
-  }
-}
-function border() {
-  for(const [p,w,color] of [[3,6,'#332415'],[7,3,'#e4b86b'],[10,2,'#332415'],[15,1.2,'#ffe3a7ba']]){
-    g.lineWidth=w
-    g.strokeStyle=color
-    g.strokeRect(p,p,1000-2*p,1000-2*p)
-  }
-  for(let n=0;n<4;n++) at([0,1000,1000,0][n],[0,0,1000,1000][n],1,n*Math.PI/2,()=>{
-    pen('M0 0H111Q34 4 29 29Q4 34 0 111Z','#433526','#2a1c13',2)
-    pen('M8 78Q11 20 31 20Q47 15 45 24Q41 32 32 25M78 8Q20 11 20 31Q15 47 24 45Q32 41 25 32',null,'#dba554',2.6)
-    blob(17,17,9,9,'#301f15')
-    blob(17,17,7,7,'#c28d41')
-    blob(15,15,3,3,'#fff1a1')
   })
 }
-function shade(on) {
-  g.shadowColor=on?'#1c1509bf':'transparent'
-  g.shadowBlur=on?6:0
-  g.shadowOffsetX=on?5:0
-  g.shadowOffsetY=on?8:0
-}
-// Split tails with a rolled reverse. The ribbons leave the skyline unobstructed.
-function ribbon(x,y,w,h) {
-  g.save()
-  g.translate(x,y)
-  const a=w-47
-  shade(true)
-  pen(`M${a} 5C${a-6} -28 ${a+27} -49 ${a+52} -30Q${a+64} -42 ${a+81} -30L${a+64} 25Z`,
-    gradient(a,-32,a+39,9,'#f7e0b9','#ac7952','#edcab1','#513627'),ink,2.1)
-  pen(`M${a+59} 9Q${a+86} -6 ${a+88} -29C${a+78} -52 ${a+110} -75 ${a+125} -51L${a+118} -16Z`,
-    gradient(w,-60,w+20,-12,'#fff9ee','#815944','#d6a679'),ink,2.3)
-  shade(false)
-  for(let i=0;i<4;i++)
-    pen(`M${a+9+6*i} -27q18 2 17 35M${a+94+i*4} -51q11 6 5 12`,null,'#6c4c36',1.23)
-  shade(true)
-  const sheet=`M0 26Q1-2 27 0Q${a/2} 2 ${a+6} 1Q${a+126} 0 ${a+123} -52C${a+141} -16 ${a+68} 31 ${a-15} 38Q${a+51} 34 ${a+83} 15Q${a+60} ${h} ${a-33} ${h}L71 ${h}Q-4 ${h-5} 7 ${h+39}Q-10 ${h+26} 0 26Z`
-  pen(sheet,gradient(0,0,0,h+31,'#fffde9','#fffdf5','#f7f2dc','#fff5d3','#ce9a68'),'#352416',2.8)
-  shade(false)
-  pen(`M${a-27} 37Q${a+22} 42 ${a+83} 15Q${a+60} 32 ${a-5} 44Z`,'#4d3725','#3b3024',1.4)
-  pen(`M${a-9} 47Q${a+29} 49 ${a+69} 28M${a+89} -1Q${a+112} -8 ${a+120} -25`,null,'#886551',1.15)
-  pen(`M7 ${h+39}Q-4 ${h+17} 32 ${h+4}L26 ${h+31}Q18 ${h+43} 7 ${h+39}Z`,
-    gradient(2,h+13,28,h+40,'#734525','#e4b884','#ffe9c9'),ink,2.1)
-  for(let i=0;i<4;i++) pen(`M4 ${h-7*i+12}q6 -20 43 -20M12 ${h+17+i*4}l11 8`,null,'#5a3726ac',1)
-  g.restore()
+
+// Small folded pennons, painted flush to the paper. The flowing spine is
+// unruled so the name & year can be typeset in either language.
+async function pennon(cx,top,w,mark) {
+  const left=cx-w/2
+  at(left,top,1,0,()=>{
+    const a=w-13
+    pen(`M${a-27} 17q48 -18 44 -33q17 -2 26 3l-11 14 9 6q-18 2 -27 29l-32 14Z`,
+      gradient(a-9,21,a+31,4,'#67452e','#c69561','#f1d498'),'#473221',1.65)
+    pen(`M${a+18} -16q12 6 -7 32l-11 5Z`,'#674024',ink,1.45)
+    pen('M13 36Q6 66 -10 81L6 78 9 87Q24 77 31 52Z','#dcb481',ink,1.6)
+    pen(`M23 3Q77 -1 ${w*.68} 2Q${w} 5 ${w+5} -15Q${w+11} 20 ${w-4} 56C${w-22} 72 ${w*.67} 65 ${w*.45} 65Q44 63 15 72Z`,
+      gradient(-5,3,4,80,'#d1aa72','#fff6d6','#fcf0cc','#f7e9bd','#d7b07a'),'#50341d',1.8)
+    pen(`M44 6Q${w*.46} 3 ${w*.74} 6T${w} -3`,null,'#fffdeb',2.3)
+    pen(`M${w-9} 15q-1 22 -9 38m15 -44q-1 28 -11 46M30 19l-4 47`,null,'#91704e7b',1.25)
+    pen(`M48 64Q${w*.5} 60 ${w*.7} 63T${w-5} 56`,null,'#81532d92',1)
+  })
+  await shield(left+23,top+32,mark,55)
 }
 async function shield(x,y,mark,width) {
   const logo=await loadImage(source(mark+'.png'))
   at(x,y,width/80,0,()=>{
-    shade(true)
     const outline='M-39-34Q-16-29 0-36Q13-30 39-34L35 6Q32 30 0 46Q-32 30-35 6Z'
     pen(outline,gradient(-30,-30,25,29,'#fff6bd','#936329','#c59245','#75441b'),'#302317',2.4)
-    shade(false)
     g.scale(.90,.9)
     pen(outline,gradient(-39,2,39,2,'#ba9a6b','#fffbde','#fff6d0','#dfc898'),'#513724',1.35)
     const w=mark==='tee'?42:65,h=w*logo.height/logo.width
@@ -419,26 +404,41 @@ function print() {
     const grain=wash(x,y,5)*14+wash(x,y,21)*12+wash(x,y,76)*20+rand()*14-7
     const light=(source[j]+2*source[j+1]+source[j+2])/4
     const shadow=wash(x+121,y+444,158)*12+wash(x,y,42)*5
-    const edge=Math.min(1,Math.min(x,y,size-x,size-y)/179)
+    // Lift the brush at an uneven outer contour. Real transparency lets
+    // the leaf's own stains and grain show through as the wash runs out.
+    const u=x/scale,v=y/scale
+    const a=(u-505)/489, b=(v-506)/484
+    const rim=1-Math.pow(Math.abs(a)**3.1+Math.abs(b)**3.1,1/3.1)
+    const fray=wash(u,v,140)*.21+wash(v,u,61)*.145+wash(u,v,26)*.075+wash(u,v,7)*.046
+    const taper=curve(clamp(Math.min(u,v,1000-u,1000-v)/76))
+    const recess=.13*Math.exp(-(((u-490)/94)**2+((v-14)/87)**2))
+      +.14*Math.exp(-(((u-29)/93)**2+((v-651)/126)**2))
+      +.19*Math.exp(-(((u-649)/109)**2+((v-961)/99)**2))
+      +.19*Math.exp(-(((u-953)/112)**2+((v-298)/159)**2))
+    const opacity=taper*curve(clamp((rim+.063+fray-recess)/.216))
     for(let c=0;c<3;c++){
-      const luma=mix(light,source[j+c],.79)
-      out[i+c]=clamp((luma*.96+10+grain*.75+shadow)*(.82+.18*edge),255)
+      const luma=mix(light,source[j+c],.72)
+      out[i+c]=clamp(luma*.94+14+grain*.74+shadow,255)
     }
-    out[i+3]=source[j+3]
+    out[i+3]=Math.round(source[j+3]*opacity)
   }
   return sharp(out,{raw:{width:size,height:size,channels:4}})
 }
 async function build() {
   ground()
   for(const field of holdings)holding(...field)
-  for(const a of [[284,102,.13,205],[823,251,.84,116],[294,490,.04,148],
-    [772,583,.27,132],[93,580,-.52,95],[461,669,-.52,89],[484,506,-.44,88],[104,690,1.37,117]])ridge(...a)
+  for(const a of [[334,95,130,39,-.24],[428,179,119,57,-.41],[713,174,121,37,.24],
+    [378,401,107,42,.22],[418,426,139,64,.05],[304,475,107,39,-.18],
+    [521,710,105,42,-.48],[628,630,129,49,.18],[763,864,153,59,-.34],
+    [637,898,178,52,.23],[125,533,96,32,-.21]])hill(...a)
+  for(const a of [[430,170,-.34,80],[815,229,.93,96],[321,487,.04,117],
+    [772,592,.27,99],[93,569,-.52,68],[458,449,-.32,78],[104,699,1.37,103]])ridge(...a)
   water()
   roads()
   forest(pathMask())
   farms()
   const towns=require('./itinerary/towns.cjs')
-  for(const [id,x,y,w] of [['school',249,297,155],['hall',726,437,178],['castle',351,801,263]]) {
+  for(const [id,x,y,w] of settlements) {
     const h=w*220/320
     const sprite=await loadImage(await sharp(Buffer.from(towns[id])).png().toBuffer())
     g.save()
@@ -448,18 +448,10 @@ async function build() {
     g.drawImage(sprite,x-w/2,y-h,w,h)
     g.restore()
   }
-  mist()
-  border()
-  // The raised slips sit above the landscape, matched to the coordinates
-  // used by .itinerary li on both the live and pre-pressed leaves.
-  ribbon(104,87,503,83)
-  ribbon(482,200,423,86)
-  ribbon(163,818,472,122)
-  await shield(94,121,'tec',80)
-  await shield(474,237,'tee',75)
-  await shield(148,857,'upside',93)
-  const via=await loadImage(source('datalitica.png'))
-  g.drawImage(via,193,895,30,30)
+  // Centre, top and width on the 1,000-unit sheet, matched by .itinerary li.
+  await pennon(249,77,176,'tec')
+  await pennon(691,203,326,'tee')
+  await pennon(351,815,290,'upside')
   await print().resize(1552).webp({quality:81,alphaQuality:62,effort:6,smartSubsample:true})
     .toFile(path.join(art,'itinerary.webp'))
   await sharp(path.join(art,'itinerary.webp')).resize(1032).webp({quality:78,alphaQuality:58,effort:6,smartSubsample:true})
