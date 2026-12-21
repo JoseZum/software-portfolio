@@ -64,8 +64,10 @@ export function bindCover(book, prepareEdition) {
     const last = turn()
     if (last?.effect.getTiming().iterations === 1) await last.finished.catch(() => {})
   }
+  // A reader who may hear the songbook waits for its first song too, though never long.
+  const songbook = Promise.race([root.songbook, new Promise(resolve => setTimeout(resolve, 15000))])
   // Keep cycling until every leaf is ready, even if that takes several days.
-  const ready = Promise.all([root.binding, nightfall, painted, edition]).then(async ([binding]) => {
+  const ready = Promise.all([root.binding, nightfall, painted, edition, songbook]).then(async ([binding]) => {
     if (signal.aborted) return
     advance(1)
     cover.dataset.morning = ''
@@ -89,6 +91,7 @@ export function bindCover(book, prepareEdition) {
     delete root.dataset.flowing
     delete root.sky
     delete root.binding
+    delete root.songbook
     book.inert = false
     for (const canvas of cover.querySelectorAll('canvas')) canvas.width = 0
     cover.remove()

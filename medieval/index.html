@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" /><base href="/medieval/b-23240d06b9/" />
+    <meta charset="utf-8" /><base href="/medieval/b-1a67d1d6a7/" />
     <!-- jose-zumbado.com serves the book at /medieval and drops trailing slashes. Restore the slash so relative URLs and #links resolve inside /medieval/. The published copy names its build folder in <base> (tools/publish.cjs). -->
     <script>if (location.pathname === '/medieval') history.replaceState(null, '', '/medieval/' + location.search + location.hash)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -2079,6 +2079,52 @@ a.addition { color: var(--rubric); text-decoration: underline; text-underline-of
   .illuminated .letter-d { top: 11cqw !important; height: 27cqw !important; }
   .illuminated .copy-orbits { height: 35cqw !important; }
   .illuminated .contents-turn { left: 33%; bottom: 10cqw; }
+}
+
+/* The last opening. Alternate the miniatures so that the stone walls
+   of the first two cities lead into the pen strokes of the temple. */
+.chronicle {
+  position: absolute;
+  inset: 7.2cqw 6.5cqw 12cqw;
+  font: 400 3.85cqw/1.13 var(--body);
+  text-align: center;
+  color: #372319;
+}
+.chronicle header { position: relative; margin-bottom: 1.7cqw; }
+.chronicle header img { position: absolute; width: 100%; top: .7cqw; }
+.chronicle h2 { font-size: 7.55cqw; color: var(--rubric); }
+.chronicle section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32.3cqw;
+}
+.chronicle section:nth-of-type(even) { flex-direction: row-reverse; }
+.chronicle section > div { width: 41cqw; }
+.chronicle section > img { width: 45cqw; }
+.chronicle h3 {
+  font: 400 6.05cqw/1.05 var(--display);
+  margin-bottom: 1.45cqw;
+}
+.chronicle h3::first-letter { color: var(--rubric); }
+.chronicle h3 img { margin-inline: auto; width: 22cqw; }
+.chronicle p { text-wrap: balance; }
+.chronicle .placing { color: var(--rubric); font: 400 4.6cqw/1.05 var(--body); margin: 1.7cqw 0; }
+.chronicle .date { font: italic 3.12cqw/1.1 var(--body); margin-top: 2cqw; color: var(--blue); }
+.honours { font-size: 3.58cqw; }
+.honours section { height: 47.8cqw; }
+.honours .hackathon > img { width: 36cqw; margin-left: 1.8cqw; }
+.honours .hackathon > div { width: 47cqw; }
+.honours .hackathon h3 { font-size: 4.95cqw; }
+.honours .contest > div { width: 39cqw; }
+.honours .contest > img { width: 47cqw; }
+#book[data-reading='plain'] .chronicle h2 { font-size: 6.2cqw; }
+#book[data-reading='plain'] .chronicle .hackathon h3 { font-size: 4.5cqw; }
+@media (max-width:930px) {
+  .leaf.languages .ink { min-height: 143cqw; }
+  .chronicle { top: 13cqw; }
+  .chronicle section { height: 35cqw; }
+  .honours section { height: 52cqw; }
 }
 
 /* A roll of arms. Each inscription travels with the paint below it. */

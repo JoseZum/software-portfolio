@@ -397,7 +397,7 @@ function borderOps(el, cs, box, s, alpha, ops) {
 // Builds the list of everything inked on a leaf, in reading order, measured in canvas units.
 export function collect(leaf, extras, width, surveyWidth = width) {
   const survey = !!leaf.querySelector('.itinerary')
-  const primer = survey ? .84 : leaf.querySelector('.small-arms') ? .79 :
+  const primer = survey ? .84 : leaf.querySelector('.small-arms, .chronicle') ? .79 :
     leaf.querySelector('.bearings.ten [data-symbol^="aws-"]') ? .52 : 0
   if (survey) width = Math.max(width, surveyWidth)
   const box = leaf.getBoundingClientRect()
