@@ -44,9 +44,15 @@ test('Illustrated index, keyboard, history and language', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'es')
   await page.keyboard.press('Escape')
   await leaf(page, 'index')
-  await expect(page.locator('.entry')).toHaveCount(4)
+  await expect(page.locator('.entry')).toHaveCount(5)
+  await expect(page.locator('.entry[href="#languages"]')).toContainText('Idiomas y distinciones')
   await page.locator('a[href="#armorial"]').click()
   await leaf(page, 'armorial')
+  await page.locator('.next').click()
+  await leaf(page, 'languages')
+  await expect(page.locator('.tongues h3 img')).toHaveAttribute('alt','日本語')
+  await expect(page.locator('.contest')).toContainText('6.º en Costa Rica')
+  await expect(page.locator('.hackathon')).toContainText('Top 2')
   await page.locator('.next').click()
   await leaf(page, 'index')
   await page.goto('/sources.html')
@@ -352,7 +358,7 @@ test('Responsive page boundaries, legible text and local artwork', async ({ page
     await page.goto('/#index')
     for (const lang of ['en', 'es']) {
       await page.locator(`button[lang="${lang}"]`).click()
-      for (const id of ['index', 'author', 'projects', 'research', 'armorial']) {
+      for (const id of ['index', 'author', 'projects', 'research', 'armorial', 'languages']) {
         await page.evaluate((id) => (location.hash = id), id)
         await leaf(page, id)
         const issues = await page.evaluate(async () => {
@@ -414,7 +420,7 @@ test('Desktop turns can be interrupted and a mobile swipe goes forward', async (
 })
 
 test('Accessible controls and reading order', async ({ page }) => {
-  for (const id of ['index', 'author', 'projects', 'research', 'armorial']) {
+  for (const id of ['index', 'author', 'projects', 'research', 'armorial', 'languages']) {
     await page.goto('/#' + id)
     await leaf(page, id)
     const result = await new AxeBuilder({ page })

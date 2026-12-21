@@ -126,7 +126,7 @@ export function openingHTML(openings, index, key, t, chapters) {
     const scope = plate ? key+'@'+page.id : work ? workPrefix(page)+work : page.id
     const content = plate ? plate(t,opening.slug) : body(page,opening,openings,t,work || key,chapters,style)
     const vine = page.source === 'systems' ? 'bruges' : 'troyes'
-    const ornament = plate || page.map || style !== 'classic' || ['armorial','research'].includes(page.source) ? '' : page.side === 'left' ? art(vine,'vine') :
+    const ornament = plate || page.map || style !== 'classic' || ['armorial','research','languages'].includes(page.source) ? '' : page.side === 'left' ? art(vine,'vine') :
       ['paper','blank'].includes(page.source) ? art('sprig','sprig') : ''
     return `<section class="leaf ${side ? 'recto' : 'verso'} ${page.source} layout-${page.side}${style==='classic'?'':' illuminated '+style}"
       data-page="${page.id}" data-scope="${scope}"${work ? ' data-work="'+work+'"' : ''}${page.spare?' data-spare':''}

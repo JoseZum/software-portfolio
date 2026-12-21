@@ -2,7 +2,7 @@ import { asset } from './assets.js'
 import { instrument } from './transit.js'
 import { armorialPage } from './armorial.js'
 
-export const names = ['index', 'author', 'projects', 'research', 'armorial']
+export const names = ['index', 'author', 'projects', 'research', 'armorial', 'languages']
 export const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
 export const art = (name, cls = '') => `<img class="${cls}" src="${asset(`art/${name}.webp`)}" alt="" draggable="false">`
 
@@ -30,6 +30,7 @@ export function contents(t) {
       t('Exoplanets and a transit experiment', 'Exoplanetas y un experimento'),
     ],
     ['arms', 'Armorial', t('Tools and cloud services', 'Herramientas y servicios en la nube')],
+    ['cup', t('Languages & Distinctions', 'Idiomas y distinciones'), t('Three languages and two competitions', 'Tres idiomas y dos competencias')],
   ]
 }
 
@@ -406,11 +407,51 @@ function research(t) {
   ]
 }
 
+function chronicle(t) {
+  const heading = label => `<header>${art('chronicle-sprays')}<h2>${label}</h2></header>`
+  const language = (name, lang, level, place) => `<section>
+    ${art('chronicle-'+place)}
+    <div><h3 lang="${lang}">${name}</h3><p>${level}</p></div>
+  </section>`
+  const japanese = `<img src="${asset('art/chronicle-script.webp')}" alt="日本語" draggable="false">`
+  return [
+    `<article class="chronicle tongues">
+      ${heading(t('Languages','Idiomas'))}
+      ${language('Español','es',t('Native language','Lengua materna'),'castile')}
+      ${language('English','en',t('Full professional proficiency','Dominio profesional pleno'),'york')}
+      ${language(japanese,'ja',t('JLPT N5 · Certified','JLPT N5 · Certificado'),'temple')}
+    </article>`,
+    `<article class="chronicle honours">
+      ${heading(t('Distinctions','Distinciones'))}
+      <section class="hackathon">
+        ${art('chronicle-cup')}
+        <div>
+          <h3 lang="en">Costa Rica Tech Week<br>Hackathon</h3>
+          <p class="placing">Top 2</p>
+          <p>${t('With BILO, you swipe through homes for rent.', 'Con BILO, deslizás para explorar viviendas en alquiler.')}</p>
+          <p class="date"><time datetime="2026-05">${t('May','Mayo')} · MMXXVI</time></p>
+        </div>
+      </section>
+      <section class="contest">
+        ${art('chronicle-chess')}
+        <div>
+          <h3>ICPC</h3>
+          <p>${t('Latin America Regional Finals','Final regional de Latinoamérica')}</p>
+          <p class="placing">${t('6th in Costa Rica','6.º en Costa Rica')}</p>
+          <p>${t('Team','Equipo')}<br>TuringComputable</p>
+          <p class="date"><time datetime="2026-11">${t('November','Noviembre')} · MMXXVI</time></p>
+        </div>
+      </section>
+    </article>`,
+  ]
+}
+
 export function getPages(chapter, t, key, number, menu) {
   if (!chapter) return index(t, menu)
   const source = names[chapter]
   if (source === 'armorial') return [armorialPage('left'),armorialPage('right')]
   if (source === 'research') return research(t)
+  if (source === 'languages') return chronicle(t)
   const [left, right] = {author,projects}[source](t,key)
   const label = {
     author: t('The Author', 'El autor'),
