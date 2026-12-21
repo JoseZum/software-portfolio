@@ -140,6 +140,25 @@ module.exports = function annals({d,line,at,mirror,spot,faint,wash,loop,rnd,ink,
       d('M252 170L265 171 259 196 246 191Z',saffron)+line('M260 174L255 191',pale,2)+
       quill(224,199,1.21,13)+fingers(239,182,1.24,-18,sienna)
   }
+  function geometerProfile(){
+    const skin='#e1ad85', chestnut='#3c2d26'
+    const locks=d('M-17 12Q-28 1 -20 -14Q-6 -29 12 -17L7 9Q0 13 -3 24L-10 19 -21 21 -17 16 -24 13Z',chestnut)+
+      line('M-19 6L-20 13M-16 10Q-17 15 -11 16M-12 13L-9 17','#916747',1.23)
+    const face=d('M-12 -6Q0 -20 15 -13Q19 -9 17 -1L21 5Q22 8 17 8L17 12Q16 15 16 18Q14 23 9 23Q4 23 -4 16L-9 11Q-15 10 -15 4Q-14 0 -10 3Z',skin,ink,1.5)+
+      wash('M-9 0Q-7 -9 11 -11L-1 -5 -4 4Q-3 13 2 18L-7 12Z',rose,.55)+
+      wash('M-5 10Q1 18 7 18L16 16Q15 23 9 23Q3 23 -5 15Z','#70554a',.34)+
+      line('M-3 13L-2 15M1 16L2 18M5 19L6 21M9 20L10 21M13 19L13 20','#785443',.82)+
+      line('M-12 5Q-11 4 -10 7M13 -3L15 2 17 5M13 7L16 7',hair,1.04)+
+      line('M16 -5L17 0 20 5M4 5L8 4','#f6d19a',1.38)+
+      d('M-.5 -2.8Q4 -6.6 10 -5.3L12 -2.7Q6 -4.5 -.5 -2.8Z',chestnut,chestnut,.86)+
+      d('M.5 .3Q6 -3.6 12 .4Q7 5 .5 .3Z',pale,ink,1.01)+
+      spot(7.05,.48,2.15,'#839f68','#394634',.54)+spot(7.35,.7,.94,'#23201c','none')+
+      spot(6.33,-.4,.53,pale,'none')+line('M1 .15Q6 -3.3 12 .35',ink,.89)+
+      line('M8 11Q11 12 13 11L17 12M11 14L15 14','#893e34',1.26)+
+      d('M-20 -4L7 -12Q10 -9 8 -6L6 -9Q3 -6 -4 -5L-9 -1 -10 5Q-13 0 -16 5L-17 11Q-22 8 -20 -4Z',chestnut,ink,1.3)+
+      line('M-17 0Q-10 -1 -9 -5M-6 -7L-9 -3','#956f50',1.2)
+    return at(172,94,1.03,d('M-13 7L8 13 5 30 -16 29Z',flesh)+locks+face+capShape('bonnet'),30)
+  }
   function school(){
     return d('M109 192Q117 124 129 117L154 105 200 105 224 112Q239 113 246 136L263 183L232 205 152 210Z','#4c403b',ink,2.2)+
       d('M118 187Q119 142 145 118L179 152 210 109Q235 128 241 185Z','#73604a')+
@@ -147,7 +166,7 @@ module.exports = function annals({d,line,at,mirror,spot,faint,wash,loop,rnd,ink,
       d('M146 108L146 125 176 145 211 124 202 106Z',stone)+line('M150 114L175 139 204 116',pale,3.5)+
       line('M173 146L169 181M131 136L126 150 130 170M237 142L225 128','#392e28',1.45)+
       loop(3,i=>spot(178-i,149+i*9,1.9,brass)) +
-      head(172,94,1.03,30,false,'bonnet','#7b4829')+
+      geometerProfile()+
       table()+
       d('M211 139Q235 135 247 160Q253 177 231 181L185 165 191 147 219 153Z','#79654e')+
       line('M220 153L233 161 218 159M224 174L204 166','#c6a778',1.9)+
