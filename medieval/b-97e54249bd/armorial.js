@@ -1,3 +1,5 @@
+import { asset } from './assets.js'
+
 // The catalogue of emblems is large, and only the armorial, the charts and Studio draw from it.
 // reader.js asks for it when an opening needs it, or once the first opening has loaded.
 let emblems = {}, asked
@@ -114,7 +116,11 @@ export function setBearing(el,edit={}) {
   const name = edit.label ?? data.label ?? emblems[symbol]?.name ?? ''
   Object.assign(data,{symbol,pigment,form})
   const img = el.querySelector('img') || document.createElement('img')
-  img.src = shieldURL(symbol,pigment,form)
+  // The ten original service arms are individual paintings. Keep the
+  // editable SVG for alternate tinctures and shield shapes in Studio.
+  const service = right.indexOf(symbol)
+  const painted = service >= 0 && pigment === 'original' && form === (service+2)%4
+  img.src = painted ? asset('art/arms-'+symbol+'.webp') : shieldURL(symbol,pigment,form)
   img.draggable = false
   img.alt = name ? '' : emblems[symbol]?.name || ''
   const caption = el.querySelector('figcaption') || document.createElement('figcaption')

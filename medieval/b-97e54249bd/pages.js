@@ -18,7 +18,7 @@ const chart = (map, t) => `<a class="map-link" href="#map/${map}">${t('Map of th
 
 export function contents(t) {
   return [
-    ['scribe', t('The Author', 'El autor'), t('About me and my roadmap', 'Sobre mí y mi camino')],
+    ['scribe', t('The Author', 'El autor'), t('About me and my journey', 'Sobre mí y mi camino')],
     [
       'keep',
       t('Selected Works', 'Proyectos'),
@@ -46,6 +46,12 @@ function shield(name, label, url, caption = '') {
 }
 
 function author(t) {
+  // A translucent wash follows the cloth and its shield on hover or focus.
+  // The book renderer already composites illuminated SVGs above dry ink.
+  const gleam = `<svg class="illumination" viewBox="0 0 260 76" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M8 9Q62 2 177 7T257 1L245 61Q230 74 139 70T19 74Z" fill="#ffeda0" opacity=".42"/>
+    <path d="M4 7Q64 2 178 6T257 1M26 70Q52 65 144 69T243 61" stroke="#fff8ce" stroke-width="3" fill="none"/>
+  </svg>`
   return [
     `<p class="opening">José Fabián Zumbado Ruiz.</p>
     <p>Costa Rica, 2006.</p>
@@ -57,12 +63,13 @@ function author(t) {
       ${shield('mail',t('Email José Fabián','Escribile a José Fabián'),'mailto:'+email)}
     </div>`,
     `<article id="detail" class="itinerary">
-      <h2>${t('My Roadmap', 'Mi camino')}</h2>
+      <h2>${t('My Journey', 'Mi camino')}</h2>
       ${art('itinerary')}
       <ol>
         <li class="college">
-          <button data-gloss="author" aria-haspopup="dialog">
-            <span lang="es">Tecnológico de Costa Rica</span>
+          <button data-gloss="author" aria-haspopup="dialog" aria-label="TEC, Tecnológico de Costa Rica, 2024">
+            ${gleam}
+            <span lang="es">TEC</span>
             <time datetime="2024">2024</time>
           </button>
           <template>
@@ -72,8 +79,9 @@ function author(t) {
         </li>
         <li class="council">
           <button data-gloss="author" aria-haspopup="dialog">
+            ${gleam}
             <span lang="en">TEE Voting System</span>
-            <time datetime="2026-02">${t('February 2026', 'Febrero de 2026')}</time>
+            <time datetime="2026-02">${t('Feb 2026', 'Feb. 2026')}</time>
           </button>
           <template>
             <h2 id="notes-title" lang="en">TEE Voting System</h2>
@@ -83,9 +91,9 @@ function author(t) {
         </li>
         <li class="citadel">
           <button data-gloss="author" aria-haspopup="dialog">
+            ${gleam}
             <span lang="en">UPSIDE Foods</span>
-            <time datetime="2026-09">${t('September 2026', 'Septiembre de 2026')}</time>
-            <span class="contractor">${t('Data Engineer via Datalitica', 'Data Engineer vía Datalitica')}</span>
+            <time datetime="2026-09">${t('Sept 2026', 'Sept. 2026')}</time>
           </button>
           <template>
             <h2 id="notes-title" lang="en">UPSIDE Foods</h2>
@@ -93,7 +101,6 @@ function author(t) {
           </template>
         </li>
       </ol>
-      <p class="itinerary-hint">${t('Choose a place to read its story.', 'Elegí un lugar para leer su historia.')}</p>
     </article>`,
   ]
 }

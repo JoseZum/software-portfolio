@@ -395,7 +395,10 @@ function borderOps(el, cs, box, s, alpha, ops) {
 }
 
 // Builds the list of everything inked on a leaf, in reading order, measured in canvas units.
-export function collect(leaf, extras, width) {
+export function collect(leaf, extras, width, surveyWidth = width) {
+  const survey = !!leaf.querySelector('.itinerary')
+  const primer = survey ? .84 : leaf.querySelector('.bearings.ten [data-symbol^="aws-"]') ? .52 : 0
+  if (survey) width = Math.max(width, surveyWidth)
   const box = leaf.getBoundingClientRect()
   const s = width / box.width
   const ops = []
@@ -462,8 +465,7 @@ export function collect(leaf, extras, width) {
   }
   walk(leaf, 1)
   for (const el of extras) walk(el, 1)
-  const primed = !!leaf.querySelector('.itinerary')
-  return { ops, s, W: width, H: Math.round(box.height * s), box, marks:paperMarks(leaf), primed }
+  return { ops, s, W: width, H: Math.round(box.height * s), box, marks:paperMarks(leaf), primer }
 }
 
 // Decodes everything the list needs before it can be drawn synchronously.
@@ -655,7 +657,10 @@ export function draw(page, target, r = [0, 0, page.W, page.H]) {
   const a = target.albedo.getContext('2d')
   const h = target.height.getContext('2d')
   const m = target.mat.getContext('2d')
-  const [x0, y0, x1, y1] = [Math.max(0, Math.floor(r[0])), Math.max(0, Math.floor(r[1])), Math.min(W, Math.ceil(r[2])), Math.min(H, Math.ceil(r[3]))]
+  // The material layer has half the resolution. Clipping through one of
+  // its pixels leaves a visible seam around a repainted pennon at high zoom.
+  const x0 = Math.max(0, 2 * Math.floor(r[0] / 2)), y0 = Math.max(0, 2 * Math.floor(r[1] / 2))
+  const x1 = Math.min(W, 2 * Math.ceil(r[2] / 2)), y1 = Math.min(H, 2 * Math.ceil(r[3] / 2))
   if (x1 <= x0 || y1 <= y0) return
   for (const [ctx, k, ground] of [[a, 1, '#fff'], [h, 1, '#000'], [m, 0.5, '#000']]) {
     ctx.save()
