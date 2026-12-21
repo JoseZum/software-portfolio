@@ -1,208 +1,468 @@
-// node tools/itinerary.cjs <directory of the Musée Condé scans> <directory of transparent marks>
-// Cut the miniatures at print resolution. All the pen paths use a 480-unit-wide
-// proof of each folio. The second coordinate system is the 1000 × 1120 itinerary.
-// Source images, colour adaptations and references are listed in sources.html.
+// Rebuild with Node, Sharp and @napi-rs/canvas. No map tiles or runtime map library.
+// This is a 1,000-unit survey. Paths, fields, woods and towns are separate ink passes.
+// Only the two finished WebPs are used by the reader. Live lettering is in pages.js.
+const { createCanvas, Path2D, loadImage } = require('@napi-rs/canvas')
 const sharp = require('sharp')
 const path = require('node:path')
-const fs = require('node:fs')
-const [scans, marks] = process.argv.slice(2)
-const art = path.join(__dirname, '../art')
-const plates = {
-  school: [4, [154,185,206,102], 'M155 269L156 257 164 253 168 247 174 245 180 256 186 248 189 251 189 238 191 236 191 224 192 225 193 235 194 222 197 235 199 231 199 224 200 232 201 232 201 239 204 234 205 222 207 224 214 224 219 209 220 201 221 209 223 222 229 222 231 219 234 226 237 226 237 220 235 218 237 217 235 213 238 213 240 206 242 204 244 185 246 205 251 208 252 213 255 215 251 219 252 230 255 227 258 232 262 232 263 225 264 233 266 230 269 239 272 237 273 233 275 238 276 219 277 214 278 226 278 239 282 240 285 235 291 254 295 255 294 252 298 243 302 253 302 260 304 256 308 258 314 253 318 245 327 249 330 250 334 247 338 244 346 249 350 248 352 251 357 250 359 256 359 263Q342 273 327 274T294 283L251 286 207 279 167 278Z'],
-  palace: [6, [84,227,197,147], 'M84 343L85 317 91 301 92 296 93 302 96 303 96 297 97 302 100 302 100 296 101 302 106 302 106 296 107 302 112 302 113 303 114 302 115 287 119 281 120 268 122 268 123 276 127 278 128 263 130 264 131 270 132 270 136 247 138 267 141 273 143 262 148 249 149 237 151 251 153 256 154 237 156 250 163 270 170 271 170 261 173 254 174 247 176 238 177 230 179 242 178 247 182 262 181 269 188 271 188 263 189 270 193 270 193 264 195 265 196 270 200 259 201 256 203 267 214 271 217 258 218 258 220 265 222 266 224 254 226 266 229 267 231 258 232 268 236 270 237 266 239 268 246 277 251 277 251 267 262 238 264 231 266 245 276 267 275 277 280 277 280 336Q260 346 233 348T175 364L123 373 97 370 85 361Z'],
-  hall: [6, [261,181,146,167], 'M261 277L293 276 293 273 295 273 296 276 302 275 308 261 309 256 310 265 316 278 317 269 318 269 318 278 321 278 322 268 326 274 332 274 335 269 340 283 344 284 344 247 346 237 348 244 349 226 351 237 353 245 357 240 360 234 361 209 363 223 365 202 366 182 367 205 369 218 370 224 370 233 375 235 376 228 377 243 381 242 381 240 383 246 385 233 386 245 389 247 388 288 395 263 399 282 404 267 406 288 407 327 377 339 339 341 292 344 261 347Z'],
-  castle: [9, [159,186,224,218], 'M160 364L160 341 163 341 164 339 167 340 169 336 171 342 176 340 177 342 178 320 181 318 181 305 183 305 184 314 190 305 200 303 202 300 203 303 205 304 206 298 208 299 209 311 214 320 211 321 212 339 215 340 217 335 218 334 218 276 215 270 215 257 219 257 228 233 229 205 230 229 232 234 234 232 235 242 238 201 239 226 242 237 243 234 245 235 245 250 248 250 249 245 251 246 251 257 253 258 257 221 258 246 262 263 264 261 264 256 266 256 266 262 270 260 270 243 272 243 272 251 277 216 279 242 282 251 282 258 288 251 289 240 293 228 295 214 297 235 300 233 301 222 304 222 303 236 307 236 311 206 312 187 313 207 317 228 318 219 320 219 320 236 324 246 328 234 329 245 334 245 336 235 338 239 340 238 341 230 343 230 343 243 347 240 352 220 353 203 354 221 359 239 361 237 361 253 365 254 365 268 362 280 363 343 367 364 382 367 382 388 360 391 332 396 298 398 268 394 222 399 196 403 160 395Z'],
-  grove: [4, [100,202,61,108], 'M101 218L108 216 112 211 115 211 117 202 122 211 129 215 126 219 137 222 132 224 135 228 127 235 144 225 148 226 145 238 159 235 156 240 158 245 151 248 159 249 158 253 152 255 155 262 149 267 152 276 147 279 147 303 145 303 145 279 141 281 139 307 136 308 137 280 130 286 127 309 125 307 125 285 121 286 119 309 116 309 117 281 113 289 111 309 109 307 110 280 103 276 101 271 102 252 105 246 102 240 106 231 101 229Z'],
-  flock: [7, [244,439,117,101], 'M245 509L256 504 271 496 283 494 288 475 297 469 300 455 308 451 309 441 315 441 319 440 333 447 332 450 319 449 319 455 326 462 341 458 342 463 329 467 328 477 334 478 342 487 355 497 359 509 354 516 337 512 318 521 319 532 315 537 295 538 289 535 249 538 251 531 268 519Z'],
-  sheep: [7, [181,510,56,31], 'M181 522Q185 512 199 515L210 519 215 523 210 531 205 536 197 536 194 532 187 535 182 533ZM220 521Q216 508 225 512L235 516 236 525 230 533 221 530Z'],
+const art = path.resolve(__dirname, '../art')
+const source = name => path.join(__dirname, 'itinerary', name)
+const scale = 2
+const size = 1000 * scale
+const plate = createCanvas(size,size)
+const g = plate.getContext('2d')
+g.scale(scale,scale)
+g.lineJoin = g.lineCap = 'round'
+
+let seed = 1567
+function rand() {
+  seed = (Math.imul(seed,1664525) + 1013904223) >>> 0
+  return seed / 4294967296
 }
-const svg = (w,h,view,body) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" viewBox="${view}" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`)
-const uri = buf => 'data:image/png;base64,'+buf.toString('base64')
-async function cut([n,box,d]) {
-  const file = path.join(scans,`0${4+n*2}_MS_65_F${n}_V.jpg`)
-  const [left,top,width,height] = box.map(k=>k*3)
-  const mask = svg(width,height,box.join(' '),`<path d="${d}"/>`)
-  // Restore the pale masonry and blue tiles before the page multiplies them by vellum.
-  const {data,info} = await sharp(file).resize(1440).extract({left,top,width,height})
-    .modulate({saturation:1.22}).linear(1.27,-32).sharpen(.88)
-    .composite([{input:mask,blend:'dest-in'}]).raw().toBuffer({resolveWithObject:true})
-  // Let the new sky show through between spires and through the foliage.
-  if (n!==7) for(let i=0; i<data.length; i+=4) {
-    const blue = data[i+2] - Math.max(data[i],data[i+1])
-    if (blue>28) data[i+3] *= Math.max(0,1-(blue-28)/50)
+const choice = list => list[Math.floor(rand()*list.length)]
+const between = (lo,hi) => lo + (hi-lo)*rand()
+const clamp = (v,max=1) => Math.min(max,Math.max(0,v))
+const ink = '#472d19'
+function pen(d, fill, stroke, width=1) {
+  const p = new Path2D(d)
+  if(fill) { g.fillStyle=fill; g.fill(p) }
+  if(stroke) { g.lineWidth=width; g.strokeStyle=stroke; g.stroke(p) }
+}
+function blob(x,y,w,h,col) {
+  g.fillStyle=col
+  g.beginPath()
+  g.ellipse(x,y,w,h,0,0,Math.PI*2)
+  g.fill()
+}
+function rule(x,y,u,v,col,line=1) {
+  g.beginPath()
+  g.moveTo(x,y)
+  g.lineTo(u,v)
+  g.lineWidth=line
+  g.strokeStyle=col
+  g.stroke()
+}
+function gradient(x,y,a,b,...inks) {
+  const fill=g.createLinearGradient(x,y,a,b)
+  inks.forEach((c,i)=>fill.addColorStop(i/(inks.length-1),c))
+  return fill
+}
+function at(x,y,s,angle,draw) {
+  g.save()
+  g.translate(x,y)
+  g.rotate(angle)
+  g.scale(s,s)
+  draw()
+  g.restore()
+}
+const noise = Float32Array.from({length:256*256},()=>rand()-.5)
+const mix = (a,b,f)=>a+(b-a)*f
+const curve = x=>x*x*(3-2*x)
+function wash(x,y,period) {
+  x/=period; y/=period
+  const ix=Math.floor(x),iy=Math.floor(y), ax=curve(x-ix),ay=curve(y-iy)
+  const a=(iy&255)*256,b=((iy+1)&255)*256,l=ix&255,r=(ix+1)&255
+  return mix(mix(noise[a+l],noise[a+r],ax),mix(noise[b+l],noise[b+r],ax),ay)
+}
+// Broken ground and light chalk on the upper side of the ridges.
+function ground() {
+  const layer=g.createImageData(size,size)
+  const a=layer.data
+  for(let j=0,i=0;j<size;j++) for(let k=0;k<size;k++,i+=4) {
+    const x=k/scale,y=j/scale
+    const hill=wash(x+y*.32,y,110)*.8+wash(x,y,48)*.34+wash(x,y,19)*.21
+    const sun=wash(x-9+y*.32,y-11,110)-wash(x+8+y*.32,y+10,110)
+    const grit=wash(x,y,6)*15+wash(x,y,2)*11
+    a[i]=222+hill*61+sun*68+grit
+    a[i+1]=221+hill*24+sun*60+grit
+    a[i+2]=168+hill*30+sun*56+grit
+    a[i+3]=255
   }
-  return uri(await sharp(data,{raw:info}).png().toBuffer())
+  g.putImageData(layer,0,0)
+  // Follow the light along the contour of a hillside in feathered strokes.
+  for(let i=0;i<7200;i++) {
+    const x=rand()*1000, y=rand()*1000
+    const a=wash(x+y*.12,y,136)*3
+    const h=wash(x,y,42)
+    const len=between(3,34)
+    const v=len*Math.sin(a)
+    const u=len*Math.cos(a)
+    if(h<-.06)rule(x,y,x+u,y+v,'#6b45271a',between(.7,2.5))
+    else rule(x,y,x+u,y+v,'#fffad139',between(.6,1.9))
+  }
+  for(let j=0;j<3500;j++) {
+    const x=rand()*1000,y=rand()*1000,w=between(.8,5)
+    rule(x,y,x+w,y+between(-1.6,.3),choice(['#72482d60','#fffaca95','#76643368']),between(.55,1.3))
+    if(j%7===0) rule(x,y,x-1,y-3,'#65602b94',1)
+  }
 }
-const use = (name,x,y,k=1,flip=false) => `<use xlink:href="#${name}" transform="translate(${x} ${y}) scale(${flip?-k:k} ${k})"/>`
+// Strips of tilled land. Each holding has its own direction and headland.
+function holding(x,y,angle,w,h,rows) {
+  at(x,y,1,angle,()=>{
+    const a=between(-28,32)
+    const edge=(u,v)=>v+Math.sin(Math.PI*u/w)*a*(.55+.4*v/h)
+    const t=h/rows
+    for(let i=0;i<rows;i++) {
+      const x0=between(-20,15),x1=w+between(-24,15)
+      const y0=t*i,y1=y0+t-2
+      const stroke=(v)=>`M${x0} ${edge(x0,v)}Q${w/2} ${v+2*(edge(w/2,v)-v)} ${x1} ${edge(x1,v)}`
+      pen(stroke(y0)+`L${x1} ${edge(x1,y1)}Q${w/2} ${y1+2*(edge(w/2,y1)-y1)} ${x0} ${edge(x0,y1)}Z`,
+        choice(['#e1b067be','#f9e688df','#b4b863a6','#ffffbba1','#ddc780bf','#cad686bd']),'#77502e8a',.9)
+      for(let y=y0+3;y<y1;y+=between(3,5)) {
+        g.setLineDash([between(3,20),between(.1,4)])
+        pen(stroke(y),null,choice(['#86623f56','#fff9c2a1','#96612a54']),between(.65,1.55))
+        g.setLineDash([])
+      }
+      for(let x=x0;x<x1;x+=between(3,12)) {
+        const v=edge(x,y0)
+        rule(x,v,x+between(-2,1),v-2,'#644727ad',.9)
+      }
+    }
+  })
+}
+const holdings = [
+  [260,187,-.56,93,110,7],[171,258,-.13,94,79,4],[664,818,-.72,128,76,5],
+  [95,302,.39,155,98,7],[168,368,-.18,96,77,5],[251,438,.62,103,75,6],
+  [543,270,-.32,153,61,5],[656,296,.22,121,85,7],[746,207,.45,91,126,6],
+  [783,873,.92,94,114,6],[220,842,.14,225,120,9],[443,888,-.43,128,113,7],
+  [576,804,-.27,84,73,5],[807,460,-.64,128,60,4],[758,46,.16,160,94,7],
+  [-10,142,.71,135,97,7],[125,193,.85,110,106,7],[62,351,-.37,155,90,6],
+  [281,347,-.33,126,105,8],[371,193,-.25,134,98,6],[445,270,-.32,171,59,4],
+  [509,115,-.62,140,106,7],[660,99,.04,122,125,8],[778,354,-.60,129,85,6],
+  [707,467,-.17,151,66,4],[586,355,.31,86,98,5],[412,480,-.71,96,90,6],
+  [47,520,.44,143,118,5],[115,685,.25,169,128,8],[65,888,-.97,154,79,6],
+  [268,648,-.45,152,71,5],[443,797,-.3,132,114,8],[532,688,.65,131,74,5],
+  [657,673,-.25,152,78,5],[801,712,.34,137,100,7],[735,844,-.78,99,58,5],
+  [610,899,.49,155,92,6],[916,498,-.72,120,80,5],
+]
 
-const ornaments = `
-  <linearGradient id="cloth" x2="1" y2=".12">
-    <stop stop-color="#e1b775"/><stop offset=".09" stop-color="#ffffef"/>
-    <stop offset=".54" stop-color="#fffdec"/><stop offset=".86" stop-color="#e9ca92"/>
-    <stop offset="1" stop-color="#fffae7"/>
-  </linearGradient>
-  <linearGradient id="gold" x2=".2" y2="1">
-    <stop stop-color="#fff1aa"/><stop offset=".55" stop-color="#ecb84d"/><stop offset="1" stop-color="#ab6222"/>
-  </linearGradient>
-  <radialGradient id="moss">
-    <stop stop-color="#90a761" stop-opacity=".94"/><stop offset=".67" stop-color="#96a961" stop-opacity=".76"/>
-    <stop offset="1" stop-color="#889542" stop-opacity="0"/>
-  </radialGradient>
-  <g id="bud" stroke="#613319" stroke-width="1.5" fill="url(#gold)">
-    <path d="M0 17Q-22 0-7 1L-10-6Q-4-8 0-1Q5-8 10-6L8 1Q22 0 0 17Z"/>
-    <path d="M-8 3Q-1 5 0 16Q1 6 7 3M0 2V-9" fill="none"/><circle cy="-11" r="4" fill="#9b2c1c"/>
-  </g>
-  <g id="scroll" stroke="#63351e" stroke-width="3">
-    <path d="M259 52Q186 79 93 44L122 92 69 112Q198 159 286 120L287 59" fill="#ab3623"/>
-    <path d="M250 63Q177 84 110 60L133 96 91 111Q197 147 274 116" stroke="#ffdc78" stroke-width="4" fill="none"/>
-    <path d="M215 95L281 120 272 63" fill="#672819"/>
-    <path d="M220 16Q247 0 310 16L303 36 226 48" fill="url(#gold)"/>
-    <path d="M106 56L124 89M98 111L128 115M201 68L200 118M194 77L191 106M185 82L182 96" fill="none" stroke-width="2"/>
-  </g>
-  <g id="sprout" fill="none" stroke="#414821" stroke-width="2">
-    <path d="M-8-3Q0-3 0 1Q-1-7-5-10M0 2Q0-11 5-15M2 0Q6-6 9-6M-12 3L1 4M7 3L11 3"/>
-  </g>
-  <g id="tuft" fill="none" stroke="#3b522b" stroke-width="2">
-    <path d="M-19-14Q-8-2 0 0Q-6-17-4-33M0 0Q4-11 2-36M-1-2Q-14-14-14-28M1 0Q7-23 16-24M4 0Q13-9 21-9M4-2Q13-15 10-35"/>
-    <path d="M-14-28L-16-36M2-35L4-46M10-35L9-42" stroke="#893a1c" stroke-width="4"/>
-  </g>
-  <g id="bird" fill="#412d22">
-    <path d="M0 0Q12-5 23 6Q32-8 46-8Q31-2 23 12Q14 2 0 0"/>
-  </g>
-  <g id="pole" stroke="#563315" stroke-width="2">
-    <path d="M-3 210V0H3L2 210Z" fill="url(#gold)"/>
-    <path d="M0-22Q2-17 9-10L4-5H-4L-9-10Z" fill="url(#gold)"/>
-    <path d="M-7-5H7V0H-7Z" fill="#b27527"/>
-  </g>
-  <g id="finial">
-    <path d="M0 0Q15-5 45-1L70 0Q33 4 0 0" fill="#85321f"/>
-    <path d="M-11 0L-3-8 7 0-3 8Z" fill="#bb7620" stroke="#71341b" stroke-width="2"/>
-    <circle cx="-17" r="2.8" fill="#972918"/>
-  </g>
-`
-function banner(mark,x,y,w,h,ink) {
-  return `<g transform="translate(${x} ${y})">
-    ${use('pole',0,0)}
-    <g stroke="#412414" stroke-width="2.2">
-      <path d="M3 4C41-8 ${w-22} 17 ${w+28} 3L${w+11} ${h*.47}L${w+32} ${h+7}Q${w} ${h+13} ${w-17} ${h+5}T3 ${h}Z" fill="${ink}"/>
-      <path d="M3 4C40-10 ${w-30} 14 ${w} 5L${w-2} ${h+5}Q${w-18} ${h+15} ${w-48} ${h+5}T3 ${h}Z" fill="url(#cloth)"/>
-      <path d="M9 9C40 1 ${w-28} 20 ${w-6} 12L${w-8} ${h}Q${w-32} ${h+6} ${w-46} ${h}T9 ${h-6}Z" fill="none" stroke="${ink}" stroke-width="3"/>
-    </g>
-    <use xlink:href="#${mark}" x="16" y="14" width="${w-30}" height="${h-25}"/>
-  </g>`
-}
-function title() {
-  return `${use('scroll',0,0)}${use('scroll',1000,0,1,true)}
-    <path d="M216 18Q244 25 292 21Q501 7 712 22Q757 25 784 18L790 96Q764 110 665 103Q466 98 318 105Q233 108 210 96Z" fill="url(#cloth)" stroke="#623219" stroke-width="3"/>
-    <path d="M222 26Q251 33 298 28Q498 15 712 29Q752 34 778 26M219 91Q255 101 317 96Q505 90 677 96Q763 102 781 91" fill="none" stroke="#bc7b29" stroke-width="3"/>
-    ${use('bud',248,58,1.3)}${use('bud',752,58,1.3)}`
-}
-function road(d) {
-  return `<g fill="none" stroke-linecap="round">
-    <path d="${d}" stroke="#683f1d" stroke-width="30"/>
-    <path d="${d}" stroke="#e6b461" stroke-width="26"/>
-    <path d="${d}" stroke="#fff1ad" stroke-width="20"/>
-    <path d="${d}" stroke="#a22a1b" stroke-width="6.5" stroke-dasharray="11 15"/>
-  </g>`
+// Each path below is also used to reserve its clearing in the forest mask.
+const river='M940-30C873 62 976 127 891 164S949 208 911 298S1008 421 952 476C887 531 876 583 777 569S647 507 558 546C472 585 398 515 332 531S295 637 212 632C131 630 155 554 94 597S120 725 68 747S30 833-28 846'
+const lake='M924 4C926 38 866 47 876 74S846 99 857 124Q861 140 891 147L886 167Q936 164 952 138Q977 152 981 126Q959 101 981 81Q955 68 945 41Q931 37 938 8Z'
+const brooks=[
+  'M-22 35Q26 67 29 125T90 194C197 267 53 287 78 345S50 416 82 461S179 504 119 595',
+  'M348-10C349 49 435 39 460 112S546 66 574 173S677 109 703 145S803 192 882 175',
+  'M998 960Q914 945 821 959C726 971 727 843 649 803S695 703 744 695S849 645 829 566',
+  'M244 606Q240 681 348 616T497 585L528 553'
+]
+const tracks=[
+  'M85 181Q203 154 214 206T305 238Q336 230 356 293L365 319',
+  'M11 184C61 224 65 210 86 203L185 246',
+  'M199 206C236 155 319 119 370 145Q409 166 404 199',
+  'M425 386Q449 309 564 304L628 355Q737 343 759 298L832 232',
+  'M160 265C211 249 221 299 275 300',
+  'M700 437C769 459 825 460 837 383S873 317 874 228L897 202',
+  'M248 735C183 718 187 678 117 698L67 701',
+  'M231 650C288 655 246 675 328 704L480 775',
+  'M454 622C444 643 335 626 326 718C324 736 363 827 401 853',
+  'M404 848Q422 923 545 897L610 859',
+  'M568 590Q540 677 568 714Q555 836 497 854',
+  'M750 690C797 718 817 774 870 747L992 727',
+  'M-11 253C44 258 108 306 165 269T254 300',
+  'M152-10C101 87 210 167 189 241L239 258',
+  'M257 278C244 197 365 236 407 189S577 212 651 121S720 59 781-20',
+  'M647 118Q654 199 749 172T916 213L1022 184',
+  'M350 320C366 293 322 255 398 196',
+  'M527 371C572 316 551 236 660 264L718 362',
+  'M732 434Q780 406 824 426T903 413Q928 376 1006 356',
+  'M709 435Q788 509 741 577T739 702Q856 700 921 811L1030 826',
+  'M760 703Q750 738 786 768T822 944L873 1010',
+  'M185 281C130 377 236 398 231 479S324 561 231 673S176 719 211 771Q179 805 123 831L-25 902',
+  'M433 342C354 359 364 427 308 438S222 450 223 490',
+  'M158 810C193 829 217 877 288 874T263 1010',
+  'M361 805C386 844 494 871 536 840S626 911 671 877Q679 837 753 792',
+  'M532 841C556 796 629 772 590 736S644 686 732 708',
+  'M205 773Q222 738 257 749L332 788',
+  'M-10 459C52 497 75 407 131 451S214 407 235 476',
+]
+const pilgrimage='M249 282C263 333 313 328 352 310S414 271 453 309Q489 361 532 351C597 334 588 413 655 423Q708 433 727 412C760 467 652 439 622 485C607 513 552 489 563 555C574 609 494 596 497 647S566 728 477 758Q388 770 357 796'
+function pathMask() {
+  const ctx=createCanvas(1000,1000).getContext('2d')
+  ctx.lineJoin='round'
+  for(const [list,width] of [[[river],34],[brooks,14],[tracks,8],[[pilgrimage],13]]) {
+    ctx.lineWidth=width
+    for(const d of list) ctx.stroke(new Path2D(d))
+  }
+  ctx.fill(new Path2D(lake))
+  return ctx.getImageData(0,0,1000,1000).data
 }
 
-function crossing() {
-  const stream = 'M-22 720C115 675 184 792 347 763S502 722 616 735S808 810 1028 714'
-  const arch = `<path d="M0 42V33C0-9 37-9 37 33V42" fill="#1b4450" stroke="#492716" stroke-width="2"/>
-    <path d="M-6 38V32C-6-12 43-12 43 32V38" fill="none" stroke="#301a14" stroke-width="3"/>
-    <path d="M-5 22L0 24M-3 14L2 17M2 6L6 11M9 0L12 7M18-2V6M27 0L25 7M35 6L31 10M41 14L36 17M37 23L42 22" stroke="#583215" stroke-width="2"/>`
-  return `<defs>
-      <clipPath id="ford"><path d="M0 602H1000V863H0Z"/></clipPath>
-      <g id="arch">${arch}</g>
-    </defs>
-    <g clip-path="url(#ford)">
-      <g fill="none">
-        <path d="${stream}" stroke="#788a47" stroke-width="118" opacity=".48"/>
-        <path d="${stream}" stroke="#69512c" stroke-width="95"/>
-        <path d="${stream}" stroke="#eccb80" stroke-width="89"/>
-        <path d="${stream}" stroke="#25484a" stroke-width="78"/>
-        <path d="${stream}" stroke="#488d98" stroke-width="72"/>
-        <path d="${stream}" stroke="#85bec2" stroke-width="57"/>
-        ${Array.from({length:9},(_,i)=>`<path d="${stream}" transform="translate(0 ${i*7.8-31})" stroke="${i%2?'#d8e9d8':'#307385'}" stroke-dasharray="${26+i*7} 10 8 12" stroke-dashoffset="${i*13}" stroke-width="${1.5+i%3*.6}"/>`).join('')}
-      </g>
-    </g>
-    <g transform="matrix(.90 -.52 .18 1 391 793)" stroke="#503421" stroke-width="2.6">
-      <path fill="#ad8e65" d="M-4-6L233-5 259 35 19 36Z"/>
-      <path fill="#f8df9d" d="M-4-5L232-5 258 23 16 24Z"/>
-      <path d="M10 9H244" stroke="#a22a1b" stroke-width="5" stroke-dasharray="9 15"/>
-      <path d="M-5-4L231-4 230-15Q112-29-6-16ZM16 23Q133 10 253 22L254 66H16Z" fill="#ddd0ac"/>
-      ${[27,84,141,198].map(x=>use('arch',x,24)).join('')}
-      <path d="M-10-16Q117-31 236-15M14 21Q137 7 258 19" fill="none" stroke-width="5" stroke="#744526"/>
-      <path d="M-10-18Q117-33 236-17M14 19Q137 5 258 17" fill="none" stroke-width="3" stroke="#fff4cb"/>
-      ${[15,73,130,187,245].map(x=>`<path d="M${x} 40v25l7 5 5-5V40l-5-11Z" fill="#aa8357"/><path d="M${x} 40l7 3 5-3m-5 3v26" fill="none"/>`).join('')}
-    </g>
-    ${use('tuft',59,683,.85)}${use('tuft',185,718,.66)}${use('tuft',357,719,.9)}${use('tuft',649,700,.86)}
-    ${use('tuft',859,713,.76)}${use('tuft',938,692,.6)}${use('tuft',64,767,.8)}${use('tuft',335,815,.56)}
-    ${use('tuft',564,793,.8)}${use('tuft',891,802,.93)}${use('tuft',925,798,.7)}
-    <g transform="translate(723 753)" stroke="#522911" stroke-width="3">
-      <path d="M-63-4Q-18 8 57-6L42 14Q-5 20-43 15Z" fill="#a76230"/>
-      <path d="M-53 5Q-7 16 50 3" stroke="#e9ab49" fill="none"/>
-      <path d="M-4 2V-97M-38-79L46-83M-58-3L-5-87 51-6" fill="none"/>
-      <path d="M-3-96Q13-105 36-94L19-93 26-85-3-88Z" fill="#ab3022"/>
-      <path d="M-37-79L42-82Q17-50 40-14Q1-22-40-12Q-18-52-37-79Z" fill="url(#cloth)"/>
-      <use xlink:href="#datalitica" x="-22" y="-70" width="44" height="44"/>
-    </g>`
+// The rows of pollarded oaks and firs are overprinted back to front.
+function tree(x,y,k,pine) {
+  const shade=wash(x,y,73)+rand()*.45
+  const bright=shade>.45
+  const dark=shade<.06
+  const crown=bright?'#adb277':dark?'#708259':'#879664'
+  at(x,y,k,between(-.16,.16),()=>{
+    blob(2.8,1,8,2.45,'#473819a4')
+    rule(0,0,0,-8,'#4d321d',2)
+    const hue=gradient(-6,-21,6,-6,bright?'#d3d392':'#b6c384',crown,crown,dark?'#354933':'#566037')
+    if(pine){
+      pen('M0-29L5-20 3-21 7-14 4-16 8-10 5-11 9-6 1-6-1-5-9-6-5-10-7-10-4-16-6-16-2-22-4-21Z',hue,'#4c3d2a',1.3)
+      pen('M2-6L0-19M2-11L6-8M-2-12L-5-9M3-15L5-13',null,'#38452e',1.1)
+    }else{
+      g.scale(between(.91,1.13),between(.75,1.13))
+      pen('M-3-4Q-9-4-9-10Q-12-14-8-17Q-9-22-5-22Q-4-26 0-24Q4-26 5-22Q10-22 9-18Q13-16 10-11Q11-6 6-6Q2-2-3-4Z',hue,'#3f3524',1.54)
+      pen('M-7-15L-5-19-2-20M-4-14L-1-17 1-16M-2-22L1-23',null,'#e6deb886',1)
+      pen('M1-7Q5-9 4-12M5-8Q9-13 6-15M-6-10Q-2-8 0-13M5-19L6-17',null,'#3c452ba0',1.25)
+    }
+  })
 }
-function date(x,y,w) {
-  return use('finial',x-w,y,1,true)+use('finial',x+w,y)
+const woods=[
+  // Masses of woodland on the hilltops, leaving the flood plain open.
+  [36,12,260,136],[25,213,99,157],[321,12,205,93],[517,42,134,169],
+  [864,87,81,146],[1003,291,162,179],[6,416,119,171],[115,516,194,86],
+  [372,434,155,73],[96,894,107,129],[190,965,206,63],[915,994,273,181],
+  [966,638,118,181],[698,634,165,63],[554,968,188,102],[562,754,87,84],
+  [201,647,106,46],[379,602,76,46],[486,211,77,78],[610,284,67,77],[334,385,89,117],[462,730,81,48],[432,139,52,82],[16,29,196,224],[677,10,71,95],[956,637,92,116]
+]
+function forest(mask) {
+  const trees=[]
+  for(let y=0;y<1030;y+=5.55) for(let x=0;x<1010;x+=7.1) {
+    const u=Math.round(x+between(-5,5)),v=Math.round(y+between(-5,5))
+    const index=(v*1000+u)*4+3
+    if(mask[index] || mask[index-5*4000])continue
+    if([[247,255,85],[725,389,85],[354,721,136]].some(([a,b,r])=>((u-a)/r)**2+((v-b)/(.73*r))**2<1)) continue
+    let d=10
+    for(const [px,py,w,h] of woods) d=Math.min(d,((u-px)/w)**2+((v-py)/h)**2)
+    d+=wash(u,v,36)*.92+wash(u,v,89)*1.06+wash(u,v,14)*.41+rand()*.21
+    if(d<1||rand()<.035) {
+      if(d<.92)blob(u,v-5,7,7,'#54552ec6')
+      trees.push([u,v,d<1?between(.39,.63):between(.20,.42),wash(u,v,88)+rand()*.35>.64])
+    }
+  }
+  for(const t of trees.sort((a,b)=>a[1]-b[1]))tree(...t)
 }
-function grass(groups) {
-  return groups.map(([x,y,w,h])=>`<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="url(#moss)"/>`).join('')
+function water() {
+  for(const d of brooks) {
+    pen(d,null,'#594026ba',7)
+    pen(d,null,'#558e97',4.7)
+    pen(d,null,'#afdbdd',1.3)
+  }
+  const blue=gradient(0,0,960,180,'#7c91ac','#9aa9c7','#708bad','#8094b1','#94a7bc')
+  for(const [width,c] of [[37,'#6b644769'],[34,'#a8b575'],[31,'#5c4b39'],[28,'#d3c892'],[26,'#3d4b54'],[23,'#677e96'],[20,blue]]) {
+    pen(river,null,c,width)
+    pen(lake,c,c,width*.42)
+  }
+  // Short scalloped pen strokes run across the river, including the deep pools.
+  g.save()
+  const body = new Path2D(river).stroke({width:21}).op(new Path2D(lake),2)
+  g.clip(body)
+  for (let v=0;v<900;v+=3.4) {
+    g.beginPath()
+    g.moveTo(0,v)
+    for(let u=0;u<1000;u+=11) g.quadraticCurveTo(u+5,v+between(1,5),u+11,v)
+    g.strokeStyle=choice(['#d6e3e9a1','#dfecf06e','#2c435784'])
+    g.lineWidth=between(.8,1.35)
+    g.stroke()
+  }
+  g.restore()
 }
-function landscape() {
-  return `
-    ${grass([[248,342,255,65],[140,374,148,54],[424,386,83,53],[769,605,249,81],[864,647,123,57],[220,1061,232,49],[335,1018,170,58],[168,682,201,31],[808,821,185,35],[160,817,153,34]])}
-    ${use('grove',32,235,1.18)}
-    ${use('grove',82,282,.94,true)}
-    ${use('grove',453,283,.8,true)}
-    ${use('grove',378,319,.75)}
-    ${use('grove',965,518,.95,true)}
-    ${use('grove',548,503,.78)}
-    ${use('grove',998,484,1.52,true)}
-    ${use('grove',24,975,1.05)}
-    ${use('grove',123,996,.75,true)}
-    ${use('grove',366,904,1.13,true)}
-    ${use('grove',349,964,.82)}
-    ${road('M315 345C300 373 210 368 227 402S361 418 411 435C487 458 519 459 511 535S530 593 591 607C693 634 651 659 595 684')}
-    ${road('M415 791C382 825 445 831 469 913S441 993 336 1035')}
-    ${use('school',35,157,2.05)}
-    ${use('hall',767,374,1.29)}
-    ${use('palace',566,401,1.52)}
-    ${use('castle',363,787,1.42,true)}
-    ${banner('tec',56,155,119,69,'#1e4066')}
-    ${banner('tee',633,394,85,79,'#183f68')}
-    ${banner('upside',277,866,126,64,'#a32b1d')}
-    ${use('grove',13,295,.86)}
-    ${use('grove',992,553,1.02,true)}
-    ${use('grove',63,994,.9,true)}
-    ${use('flock',974,609,.82,true)}
-    ${use('sheep',804,681,1.1)}
-    ${use('sheep',181,656,1.06,true)}
-    ${crossing()}
-    ${[[19,375],[91,405],[151,388],[175,413],[265,405],[395,398],[491,437],[551,525],[569,618],[578,639],[778,645],[982,689],[498,691],[271,715],[40,795],[163,839],[205,816],[489,1001],[422,1023],[400,1062],[284,1089],[99,1099],[46,1086],[971,825],[952,841],[624,823],[647,831],[557,809]].map(([x,y],i)=>use('sprout',x,y,.6+(i%4)*.18,i%2)).join('')}
-    ${use('bird',338,198,.56)}${use('bird',361,170,.96)}${use('bird',405,183,.7)}
-    ${use('bird',537,396,.88)}${use('bird',577,383,.61)}
-    ${use('bird',18,830,.58)}${use('bird',45,815,.64)}
-    ${date(723,181,81)}${date(251,468,157)}${date(740,875,175)}
-    ${title()}`
+function bridge(x,y,angle,k) {
+  at(x,y,k,angle,()=>{
+    pen('M-13-29L12-29 14 29-10 29Z','#966031',ink,2)
+    for(let y=-28;y<29;y+=4.3) rule(-11,y,10,y+.4,choice(['#f4d699','#c49353','#e8c689']),3.6)
+    for(const x of [-12,12]){
+      rule(x,-28,x,27,'#502c19',3.9)
+      rule(x-1.2,-29,x-1.2,27,'#ffdf97',1.5)
+      for(let y=-29;y<=29;y+=14.4){
+        blob(x,y,3.2,3,'#502c19')
+        blob(x-.6,y-.9,2.1,1.9,'#f8cc7a')
+      }
+    }
+  })
+}
+function roads() {
+  for(const [size,tone] of [[4.6,'#785335a8'],[3.2,'#fff5cf'],[1.4,'#fff9ed']])
+    for(const d of tracks)pen(d,null,tone,size)
+  for(const [x,y,a] of [[86,462,-1.35],[266,581,-.12],[752,561,.29],[916,203,1.48],[644,800,-1.35],[923,398,1.04],[82,699,1.57]])
+    bridge(x,y,a,.5)
+  for(const [size,tone] of [[12,'#88633f6a'],[9.5,'#7f4425'],[7.5,'#fff6cf']])pen(pilgrimage,null,tone,size)
+  bridge(564,546,-.16,.74)
+  g.setLineDash([5.8,7.4])
+  pen(pilgrimage,null,'#a13119',4.2)
+  g.setLineDash([])
+}
+function farm(x,y,angle,k) {
+  at(x,y,k,angle,()=>{
+    pen('M-8-2L7-1 15 4 0 9-9 6Z','#53371d87')
+    pen('M-8-2L-4-8 9-7 9 5-3 6-8 4Z','#fff1bc',ink,1.2)
+    pen('M-7-3L-4-8 0-1 0 6-7 4Z','#bd975c',ink)
+    pen('M-4-9L8-8 12-1-1 0Z',choice(['#b65027','#d77539','#e4ad5c','#8d4523']),ink,1.2)
+    rule(0,-7,6,-6,'#ffca7a',1)
+    rule(3,3,3,5,ink,2)
+    rule(7,2,7,3,ink,1.7)
+  })
+}
+function farms() {
+  for(const [x,y,a] of [[110,264,.25],[150,456,.1],[219,470,-.27],[652,124,-.5],[842,405,.26],
+    [730,706,-.41],[684,823,.2],[238,682,.59],[394,205,-.37],[492,337,-.31],[636,440,.3],
+    [360,417,-.19],[795,765,-.23],[573,696,.34],[171,774,.26]]){
+    at(x,y,1,a,()=>{
+      for(let j=0;j<9;j++) {
+        const u=(j-4)*13, v=(j%2?-1:1)*between(9,19)
+        rule(u,0,u,v,'#aa8d56',1.1)
+        farm(u,v,between(-.23,.23),between(.43,.86))
+        if(rand()>.42)tree(u+10,v+2,.5,false)
+      }
+    })
+  }
+}
+
+// A few raised banks with exposed stone. Light falls from the top left.
+function ridge(x,y,angle,width) {
+  at(x,y,1,angle,()=>{
+    let v=0
+    for(let u=0;u<width;u+=between(4,9)) {
+      v=Math.sin(u*.046)*10+Math.sin(u*.14)*2
+      const h=between(13,25)*Math.sin(Math.PI*u/width)
+      pen(`M${u} ${v}l6 -5 5 4 5 ${h} -10 2Z`,
+        gradient(u,v,u+4,v+h,'#fff2b6','#bda470','#746747'),'#6d543282',1.3)
+      rule(u+7,v+2,u+12,v+h-1,'#49351ddb',1.1)
+    }
+  })
+}
+// The dappled edges are worked in layers from the light cloud bank inward.
+// Small volutes, lead-grey undersides and a few white scallops follow the pen.
+function mist() {
+  const clouds=[]
+  for(let i=0;i<6;i++) {
+    const r=11+i*3.1
+    for(let u=0;u<1040;u+=r*1.17) {
+      for(let side=0;side<4;side++){
+        const edge=58*Math.exp(-u/142)+103*Math.exp(-(1000-u)/115)
+        const dist=10+edge+wash(u,113*side,55)*24-i*12
+        if(dist<-r)continue
+        const [x,y]=[[u,dist],[1000-dist,u],[1000-u,1000-dist],[dist,1000-u]][side]
+        clouds.push([x,y,r*between(.86,1.4),i])
+      }
+    }
+  }
+  for(const [x,y,r,i] of clouds) {
+    at(x,y,r/20,0,()=>{
+      const grey=['#d2d2c2','#b4b7b2','#959b9c','#737780','#595960','#3d3b43'][i]
+      const wash=gradient(0,-19,6,16,grey,grey,['#a09d8f','#92918c','#818080','#5f6268','#45464b','#282932'][i])
+      pen('M-20 3Q-26-8-14-12Q-11-19 1-16Q8-23 15-13Q26-12 23 0Q26 10 16 12Q12 22 0 17Q-11 21-14 13Q-24 12-20 3Z',wash,'#312d2999',1.2)
+      pen('M-16-6Q-5-16 3-8C17 9-4 16-8 6S5-7 3 4Q2 8-2 5M8 13Q17 11 17 1',null,'#30261e9a',1.04)
+      pen('M-18 4Q-17 10-11 11Q-7 19 0 14Q9 19 13 12',null,'#fff8df65',1.15)
+    })
+  }
+}
+function border() {
+  for(const [p,w,color] of [[3,6,'#332415'],[7,3,'#e4b86b'],[10,2,'#332415'],[15,1.2,'#ffe3a7ba']]){
+    g.lineWidth=w
+    g.strokeStyle=color
+    g.strokeRect(p,p,1000-2*p,1000-2*p)
+  }
+  for(let n=0;n<4;n++) at([0,1000,1000,0][n],[0,0,1000,1000][n],1,n*Math.PI/2,()=>{
+    pen('M0 0H111Q34 4 29 29Q4 34 0 111Z','#433526','#2a1c13',2)
+    pen('M8 78Q11 20 31 20Q47 15 45 24Q41 32 32 25M78 8Q20 11 20 31Q15 47 24 45Q32 41 25 32',null,'#dba554',2.6)
+    blob(17,17,9,9,'#301f15')
+    blob(17,17,7,7,'#c28d41')
+    blob(15,15,3,3,'#fff1a1')
+  })
+}
+function shade(on) {
+  g.shadowColor=on?'#1c1509bf':'transparent'
+  g.shadowBlur=on?6:0
+  g.shadowOffsetX=on?5:0
+  g.shadowOffsetY=on?8:0
+}
+// Split tails with a rolled reverse. The ribbons leave the skyline unobstructed.
+function ribbon(x,y,w,h) {
+  g.save()
+  g.translate(x,y)
+  const a=w-47
+  shade(true)
+  pen(`M${a} 5C${a-6} -28 ${a+27} -49 ${a+52} -30Q${a+64} -42 ${a+81} -30L${a+64} 25Z`,
+    gradient(a,-32,a+39,9,'#f7e0b9','#ac7952','#edcab1','#513627'),ink,2.1)
+  pen(`M${a+59} 9Q${a+86} -6 ${a+88} -29C${a+78} -52 ${a+110} -75 ${a+125} -51L${a+118} -16Z`,
+    gradient(w,-60,w+20,-12,'#fff9ee','#815944','#d6a679'),ink,2.3)
+  shade(false)
+  for(let i=0;i<4;i++)
+    pen(`M${a+9+6*i} -27q18 2 17 35M${a+94+i*4} -51q11 6 5 12`,null,'#6c4c36',1.23)
+  shade(true)
+  const sheet=`M0 26Q1-2 27 0Q${a/2} 2 ${a+6} 1Q${a+126} 0 ${a+123} -52C${a+141} -16 ${a+68} 31 ${a-15} 38Q${a+51} 34 ${a+83} 15Q${a+60} ${h} ${a-33} ${h}L71 ${h}Q-4 ${h-5} 7 ${h+39}Q-10 ${h+26} 0 26Z`
+  pen(sheet,gradient(0,0,0,h+31,'#fffde9','#fffdf5','#f7f2dc','#fff5d3','#ce9a68'),'#352416',2.8)
+  shade(false)
+  pen(`M${a-27} 37Q${a+22} 42 ${a+83} 15Q${a+60} 32 ${a-5} 44Z`,'#4d3725','#3b3024',1.4)
+  pen(`M${a-9} 47Q${a+29} 49 ${a+69} 28M${a+89} -1Q${a+112} -8 ${a+120} -25`,null,'#886551',1.15)
+  pen(`M7 ${h+39}Q-4 ${h+17} 32 ${h+4}L26 ${h+31}Q18 ${h+43} 7 ${h+39}Z`,
+    gradient(2,h+13,28,h+40,'#734525','#e4b884','#ffe9c9'),ink,2.1)
+  for(let i=0;i<4;i++) pen(`M4 ${h-7*i+12}q6 -20 43 -20M12 ${h+17+i*4}l11 8`,null,'#5a3726ac',1)
+  g.restore()
+}
+async function shield(x,y,mark,width) {
+  const logo=await loadImage(source(mark+'.png'))
+  at(x,y,width/80,0,()=>{
+    shade(true)
+    const outline='M-39-34Q-16-29 0-36Q13-30 39-34L35 6Q32 30 0 46Q-32 30-35 6Z'
+    pen(outline,gradient(-30,-30,25,29,'#fff6bd','#936329','#c59245','#75441b'),'#302317',2.4)
+    shade(false)
+    g.scale(.90,.9)
+    pen(outline,gradient(-39,2,39,2,'#ba9a6b','#fffbde','#fff6d0','#dfc898'),'#513724',1.35)
+    const w=mark==='tee'?42:65,h=w*logo.height/logo.width
+    g.drawImage(logo,-w/2,-h/2-1,w,h)
+    blob(0,32,2.2,2.2,'#734a20')
+  })
+}
+
+// Slight plate registration errors, irregular edges and translucent pigments.
+// Run at build time to keep the book's turn renderer down to a single texture.
+function print() {
+  const source=g.getImageData(0,0,size,size).data
+  const out=Buffer.alloc(source.length)
+  for(let y=0,i=0;y<size;y++) for(let x=0;x<size;x++,i+=4) {
+    const dx=wash(x,y,12)*2.7+wash(x,y,5)*1.95+wash(x,y,43)*3
+    const dy=wash(y+80,x,11)*2.4+wash(y,x,5)*1.8+wash(y,x,36)*2
+    const shift = Math.min(1,Math.min(x,y,size-x,size-y)/80)
+    const j=(Math.round(clamp(y+dy*shift,size-1))*size+Math.round(clamp(x+dx*shift,size-1)))*4
+    const grain=wash(x,y,5)*14+wash(x,y,21)*12+wash(x,y,76)*20+rand()*14-7
+    const light=(source[j]+2*source[j+1]+source[j+2])/4
+    const shadow=wash(x+121,y+444,158)*12+wash(x,y,42)*5
+    const edge=Math.min(1,Math.min(x,y,size-x,size-y)/179)
+    for(let c=0;c<3;c++){
+      const luma=mix(light,source[j+c],.79)
+      out[i+c]=clamp((luma*.96+10+grain*.75+shadow)*(.82+.18*edge),255)
+    }
+    out[i+3]=source[j+3]
+  }
+  return sharp(out,{raw:{width:size,height:size,channels:4}})
 }
 async function build() {
-  const cuts = await Promise.all(Object.entries(plates).map(async ([id,item])=>{
-    const [,,w,h]=item[1]
-    return `<image id="${id}" width="${w}" height="${h}" xlink:href="${await cut(item)}"/>`
-  }))
-  for(const id of ['tec','tee','upside','datalitica']) {
-    const file = id==='datalitica'?'datalitica-symbol-ink':id
-    const png = fs.readFileSync(path.join(marks,file+'.png'))
-    const {width,height} = await sharp(png).metadata()
-    cuts.push(`<symbol id="${id}" viewBox="0 0 ${width} ${height}"><image width="${width}" height="${height}" xlink:href="${uri(png)}"/></symbol>`)
+  ground()
+  for(const field of holdings)holding(...field)
+  for(const a of [[284,102,.13,205],[823,251,.84,116],[294,490,.04,148],
+    [772,583,.27,132],[93,580,-.52,95],[461,669,-.52,89],[484,506,-.44,88],[104,690,1.37,117]])ridge(...a)
+  water()
+  roads()
+  forest(pathMask())
+  farms()
+  const towns=require('./itinerary/towns.cjs')
+  for(const [id,x,y,w] of [['school',249,297,155],['hall',726,437,178],['castle',351,801,263]]) {
+    const h=w*220/320
+    const sprite=await loadImage(await sharp(Buffer.from(towns[id])).png().toBuffer())
+    g.save()
+    g.shadowColor='#37271960'
+    g.shadowBlur=5
+    g.shadowOffsetY=2
+    g.drawImage(sprite,x-w/2,y-h,w,h)
+    g.restore()
   }
-  const sheet = svg(2000,2240,'0 0 1000 1120',`<defs>${ornaments}${cuts.join('')}</defs>${landscape()}`)
-  await sharp(sheet).resize(1600).webp({quality:87,alphaQuality:68,smartSubsample:true,effort:6}).toFile(path.join(art,'itinerary.webp'))
+  mist()
+  border()
+  // The raised slips sit above the landscape, matched to the coordinates
+  // used by .itinerary li on both the live and pre-pressed leaves.
+  ribbon(104,87,503,83)
+  ribbon(482,200,423,86)
+  ribbon(163,818,472,122)
+  await shield(94,121,'tec',80)
+  await shield(474,237,'tee',75)
+  await shield(148,857,'upside',93)
+  const via=await loadImage(source('datalitica.png'))
+  g.drawImage(via,193,895,30,30)
+  await print().resize(1552).webp({quality:81,alphaQuality:62,effort:6,smartSubsample:true})
+    .toFile(path.join(art,'itinerary.webp'))
+  await sharp(path.join(art,'itinerary.webp')).resize(1032).webp({quality:78,alphaQuality:58,effort:6,smartSubsample:true})
+    .toFile(path.join(art,'phone/itinerary.webp'))
 }
-build().catch(err=>{console.error(err); process.exitCode=1})
+build().catch(error=>{console.error(error);process.exitCode=1})

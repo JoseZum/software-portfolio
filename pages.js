@@ -57,26 +57,43 @@ function author(t) {
       ${shield('mail',t('Email José Fabián','Escribile a José Fabián'),'mailto:'+email)}
     </div>`,
     `<article id="detail" class="itinerary">
-      ${art('itinerary')}
       <h2>${t('My Roadmap', 'Mi camino')}</h2>
+      ${art('itinerary')}
       <ol>
         <li class="college">
-          <time datetime="2024">2024</time>
-          <h3 lang="es">Tecnológico de Costa Rica</h3>
-          <p>${t('I started studying Computer Engineering.', 'Empecé a estudiar Ingeniería en Computación.')}</p>
+          <button data-gloss="author" aria-haspopup="dialog">
+            <span lang="es">Tecnológico de Costa Rica</span>
+            <time datetime="2024">2024</time>
+          </button>
+          <template>
+            <h2 id="notes-title" lang="es">Tecnológico de Costa Rica</h2>
+            <p>${t('In 2024 I started studying Computer Engineering at TEC.', 'En 2024 empecé a estudiar Ingeniería en Computación en el TEC.')}</p>
+          </template>
         </li>
         <li class="council">
-          <time datetime="2026-02">${t('February 2026', 'Febrero de 2026')}</time>
-          <h3 lang="en">TEE Voting System</h3>
-          <p>${t('I led the team that built TEC’s voting system.', 'Lideré el equipo de voto electrónico del TEC.')}</p>
+          <button data-gloss="author" aria-haspopup="dialog">
+            <span lang="en">TEE Voting System</span>
+            <time datetime="2026-02">${t('February 2026', 'Febrero de 2026')}</time>
+          </button>
+          <template>
+            <h2 id="notes-title" lang="en">TEE Voting System</h2>
+            <p>${t('In February 2026 I began leading the team building the voting system for TEC’s student electoral tribunal.', 'En febrero de 2026 empecé a liderar el equipo que desarrolló el sistema de votación del Tribunal Electoral Estudiantil del TEC.')}</p>
+            <p>${t('I worked on voter eligibility, anonymous ballots and the audit trail.', 'Trabajé en la validación del padrón, el voto anónimo y la bitácora de auditoría.')}</p>
+          </template>
         </li>
         <li class="citadel">
-          <time datetime="2026-09">${t('September 2026', 'Septiembre de 2026')}</time>
-          <h3 lang="en">UPSIDE Foods</h3>
-          <p lang="en">Data Engineer</p>
-          <p class="contractor">${t('via Datalitica', 'vía Datalitica')}</p>
+          <button data-gloss="author" aria-haspopup="dialog">
+            <span lang="en">UPSIDE Foods</span>
+            <time datetime="2026-09">${t('September 2026', 'Septiembre de 2026')}</time>
+            <span class="contractor">${t('Data Engineer via Datalitica', 'Data Engineer vía Datalitica')}</span>
+          </button>
+          <template>
+            <h2 id="notes-title" lang="en">UPSIDE Foods</h2>
+            <p>${t('In September 2026 I started working with UPSIDE Foods as a Data Engineer through Datalitica.', 'En septiembre de 2026 empecé a trabajar con UPSIDE Foods como Data Engineer a través de Datalitica.')}</p>
+          </template>
         </li>
       </ol>
+      <p class="itinerary-hint">${t('Choose a place to read its story.', 'Elegí un lugar para leer su historia.')}</p>
     </article>`,
   ]
 }
