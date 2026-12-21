@@ -2,7 +2,7 @@ import { asset } from './assets.js'
 import { instrument } from './transit.js'
 import { armorialPage } from './armorial.js'
 
-export const names = ['index', 'author', 'projects', 'research', 'armorial']
+export const names = ['index', 'author', 'projects', 'research', 'armorial', 'languages']
 export const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
 export const art = (name, cls = '') => `<img class="${cls}" src="${asset(`art/${name}.webp`)}" alt="" draggable="false">`
 
@@ -30,6 +30,7 @@ export function contents(t) {
       t('Exoplanets and a transit experiment', 'Exoplanetas y un experimento'),
     ],
     ['arms', 'Armorial', t('Tools and cloud services', 'Herramientas y servicios en la nube')],
+    ['cup', t('Languages & Distinctions', 'Idiomas y distinciones'), t('Three languages and two competitions', 'Tres idiomas y dos competencias')],
   ]
 }
 
@@ -406,11 +407,46 @@ function research(t) {
   ]
 }
 
+function chronicle(t) {
+  const inscription = (place, lang, name, level) => `<section class="ink-aside ${place}">
+    <h3 lang="${lang}">${name}</h3><p>${level}</p>
+  </section>`
+  const japanese = `<img src="${asset('art/chronicle-script.webp')}" alt="日本語" draggable="false">`
+  const scene = (name, alt) => `<img class="scene" src="${asset('art/chronicle-'+name+'.webp')}" alt="${alt}" draggable="false">`
+  return [
+    `<article class="chronicle tongues">
+      <h2>${t('Languages','Idiomas')}</h2>
+      ${scene('voyage',t(
+        'A ship under full sail passes between the Alcázar of Segovia and York Minster, bound for a temple on the far shore.',
+        'Un barco a toda vela pasa entre el Alcázar de Segovia y la catedral de York rumbo a un templo en la orilla lejana.'))}
+      ${inscription('castile','es','Español',t('Native language','Lengua materna'))}
+      ${inscription('york','en','English',t('Full professional proficiency','Dominio profesional pleno'))}
+      ${inscription('japan','ja',japanese,t('JLPT N5 · Certified','JLPT N5 · Certificado'))}
+    </article>`,
+    `<article class="chronicle honours">
+      <h2>${t('Distinctions','Distinciones')}</h2>
+      <time class="year" datetime="2026" lang="la">Anno <span>MMXXVI</span></time>
+      ${scene('annals',t(
+        'A herald sounds his trumpet beneath three tournament banners. BILO flies second. Below, three scholars gather round a geometric proof.',
+        'Un heraldo toca la trompeta bajo tres pendones de torneo. BILO ocupa el segundo lugar. Abajo, tres eruditos se reúnen en torno a una demostración geométrica.'))}
+      <p class="hackathon">${t(
+        '<time datetime="2026-05">In May</time> we built <b>BILO</b> so renters could swipe through listings. We placed in the <strong>Top 2</strong> at the Costa Rica Tech Week Hackathon.',
+        '<time datetime="2026-05">En mayo</time> creamos <b>BILO</b> para buscar alquileres deslizando el dedo. Quedamos en el <strong>Top 2</strong> de la hackathon de Costa Rica Tech Week.')}</p>
+      <span class="standard ink-aside">TuringComputable</span>
+      ${art('exo-hand','manicule')}
+      <p class="contest ink-aside">${t(
+        '<time datetime="2026-11">In November</time> we represented TEC at the <b>ICPC</b> Latin America Regional Finals. We placed <strong>6th in Costa Rica</strong>.',
+        '<time datetime="2026-11">En noviembre</time> nuestro equipo representó al TEC en la final latinoamericana del <b>ICPC</b> y quedó <strong>6.º en Costa Rica</strong>.')}</p>
+    </article>`,
+  ]
+}
+
 export function getPages(chapter, t, key, number, menu) {
   if (!chapter) return index(t, menu)
   const source = names[chapter]
   if (source === 'armorial') return [armorialPage('left'),armorialPage('right')]
   if (source === 'research') return research(t)
+  if (source === 'languages') return chronicle(t)
   const [left, right] = {author,projects}[source](t,key)
   const label = {
     author: t('The Author', 'El autor'),
