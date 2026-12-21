@@ -147,7 +147,7 @@ export function createMusic(t) {
     progress()
   }
   const remember = () => { try {localStorage.setItem('codexMusic',JSON.stringify({volume,distance,hushed}))} catch {} }
-  // Readers who may hear the songbook hear it from their first touch or key: browsers allow sound
+  // Readers who may hear the songbook hear it from their first touch, click or key: browsers allow sound
   // no sooner. The first song is opened beforehand, so that touch can start it at once, as iOS asks.
   // Readers see nothing of the songbook; the Sound button silences the music with the pages.
   function greet() {
@@ -159,7 +159,9 @@ export function createMusic(t) {
       mix?.resume()
       play()
     }
-    addEventListener('pointerdown', start, true)
+    // A finger grants sound when it lifts, not when it lands; a mouse button or a key when pressed.
+    addEventListener('pointerup', start, true)
+    addEventListener('pointerdown', e => e.pointerType === 'mouse' && start(e), true)
     addEventListener('keydown', start, true)
   }
   function blend() {
@@ -167,6 +169,10 @@ export function createMusic(t) {
     else audio.volume = volume/100
   }
   function hear() {
+    // On an iPhone, sound drawn through Web Audio obeys the silent switch unless the page plays
+    // as a music player. Where it cannot say so, the element plays plainly, without the courtyard.
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'
+    else if (/iP(hone|ad|od)/.test(navigator.userAgent)) return
     if (!mix && typeof AudioContext!=='undefined' && typeof StereoPannerNode!=='undefined') {
       try { mix = acoustics(audio) } catch {}
     }
