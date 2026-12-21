@@ -158,7 +158,7 @@ export function createMusic(t) {
   // Readers see nothing of the songbook; the Sound button silences the music with the pages.
   function greet() {
     if (!songs || word) return
-    openSong(songs[0]).then(() => { if (granted && !hushed && !word && idle()) play() }).catch(()=>{})
+    return openSong(songs[0]).then(() => { if (granted && !hushed && !word && idle()) play() }).catch(()=>{})
   }
   // Browsers grant sound at the first gesture and no sooner, and readers open the book with one,
   // often before the songbook has arrived. That gesture starts the element on silence, so the
@@ -215,6 +215,13 @@ export function createMusic(t) {
         delete song.mp3
       }
       audio.src = song.url
+      // Keep only this song and the next one opened: an iPhone reloads a page that holds too much.
+      for (const [i, other] of songs.entries()) {
+        if (other.key && other.url && i !== current && i !== (current + 1) % songs.length) {
+          URL.revokeObjectURL(other.url)
+          delete other.url
+        }
+      }
     }
     blend()
     try {
@@ -378,7 +385,8 @@ export function createMusic(t) {
     })
     if (crypto.subtle) {
       listen()
-      steward().then(admit).then(heard => heard && greet()).catch(() => {})
+      // The cover waits for the first song too (binding.js), so it sounds the moment the book opens.
+      document.documentElement.songbook = steward().then(admit).then(heard => heard && greet()).catch(() => {})
     }
   }
   return {
