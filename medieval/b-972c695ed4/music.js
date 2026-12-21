@@ -55,6 +55,12 @@ const unseal = (key, bytes) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: byte
 // A twentieth of a second of silence. iOS lets an element play only inside a touch, so it plays
 // this there while the song it waits for is fetched and opened, and may then play that song.
 const silence = 'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA' + 'gICA'.repeat(133)
+// The events an iPhone accepts as asking for sound: a finger lifting off the glass, a click or a
+// key, and a mouse button as it goes down. pointerup is not among them there.
+export function onGesture(listener) {
+  for (const type of ['touchend', 'click', 'keydown']) addEventListener(type, listener, true)
+  addEventListener('pointerdown', e => e.pointerType === 'mouse' && listener(e), true)
+}
 async function sealedFile(name) {
   const response = await fetch(new URL('../sealed/' + name, document.baseURI))
   if (!response.ok) throw Error(response.status)
@@ -147,7 +153,7 @@ export function createMusic(t) {
     progress()
   }
   const remember = () => { try {localStorage.setItem('codexMusic',JSON.stringify({volume,distance,hushed}))} catch {} }
-  // Readers who may hear the songbook hear it from their first touch or key: browsers allow sound
+  // Readers who may hear the songbook hear it from their first touch, click or key: browsers allow sound
   // no sooner. The first song is opened beforehand, so that touch can start it at once, as iOS asks.
   // Readers see nothing of the songbook; the Sound button silences the music with the pages.
   function greet() {
@@ -159,14 +165,17 @@ export function createMusic(t) {
       mix?.resume()
       play()
     }
-    addEventListener('pointerdown', start, true)
-    addEventListener('keydown', start, true)
+    onGesture(start)
   }
   function blend() {
     if (mix) mix.mix(volume/100,distance/100)
     else audio.volume = volume/100
   }
   function hear() {
+    // On an iPhone, sound drawn through Web Audio obeys the silent switch unless the page plays
+    // as a music player. Where it cannot say so, the element plays plainly, without the courtyard.
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'
+    else if (/iP(hone|ad|od)/.test(navigator.userAgent)) return
     if (!mix && typeof AudioContext!=='undefined' && typeof StereoPannerNode!=='undefined') {
       try { mix = acoustics(audio) } catch {}
     }
