@@ -72,8 +72,9 @@ test('The o of the author’s name asks for the word, and only the word opens th
   await expect(page.locator('#songList')).toBeVisible()
 })
 
-// A reader in Costa Rica is answered with the key: the first touch anywhere starts the music.
-test('A reader who may hear the songbook hears it from the first touch', async ({ page }) => {
+// A reader in Costa Rica is answered with the key: the first touch anywhere starts the music, at
+// once with the song already opened, as iOS asks. Readers see nothing of the songbook itself.
+test('A reader who may hear the songbook hears it from the first touch, and Sound silences it', async ({ page }) => {
   const k = randomBytes(32)
   const songs = [{ title: 'Canción de prueba', game: 'I', sealed: '1.bin' }]
   const wav = Buffer.from('UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=', 'base64')
@@ -82,11 +83,24 @@ test('A reader who may hear the songbook hears it from the first touch', async (
   await page.route('**/api/music', (route) => route.fulfill({ json: { on: true, order: [], off: [], key: k.toString('hex') } }))
   await page.goto('/#author')
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'), null, { timeout: 30000 })
-  await expect(page.locator('#music')).toHaveCount(1)
   await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'true')
-  await page.evaluate(() => { window.played = 0; const p = HTMLMediaElement.prototype.play
-    HTMLMediaElement.prototype.play = function () { if (this.src.startsWith('blob:')) window.played++; return p.call(this) } })
+  await page.evaluate(() => { window.played = []; const p = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () { window.played.push(this.src.slice(0, 5)); return p.call(this) } })
+  // Wait until the first song is opened, then tap: it must start within the tap itself.
+  await page.waitForTimeout(1500)
   await page.touchscreen.tap(500, 300)
-  await expect.poll(() => page.evaluate(() => window.played)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => window.played)).toContain('blob:')
+  await expect(page.locator('#music')).toHaveCount(0)
   await expect(page.locator('#songbook')).not.toHaveAttribute('open')
+  await page.locator('#sound').click()
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false')
+  await page.reload()
+  await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'), null, { timeout: 30000 })
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false')
+  await page.evaluate(() => { window.played = []; const p = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () { window.played.push(this.src.slice(0, 5)); return p.call(this) } })
+  await page.waitForTimeout(1500)
+  await page.touchscreen.tap(500, 300)
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(() => window.played)).not.toContain('blob:')
 })
