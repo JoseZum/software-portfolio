@@ -3,7 +3,15 @@ import { asset } from './assets.js'
 // The catalogue of emblems is large, and only the armorial, the charts and Studio draw from it.
 // reader.js asks for it when an opening needs it, or once the first opening has loaded.
 let emblems = {}, asked
-export const loadEmblems = () => asked ||= import('./emblems.js').then((data) => { emblems = data.emblems })
+export const loadEmblems = () => asked ||= import('./emblems.js').then((data) => {
+  // These two charges also need monochrome forms for custom shields in Studio.
+  emblems = { ...data.emblems,
+    sql: { name:'SQL', group:'Languages', color:'#ab4835', even:true,
+      path:'M2 5C2 0 22 0 22 5V19C22 24 2 24 2 19ZM5 5C5 3 19 3 19 5S5 7 5 5ZM4 8V12Q12 16 20 12V8Q12 11 4 8ZM4 15V19Q12 23 20 19V15Q12 18 4 15Z' },
+    oracle: { name:'Oracle', group:'Data', color:'#ad352c', even:true,
+      path:'M8 5H16C26 5 26 19 16 19H8C-2 19 -2 5 8 5ZM8 8H16C22 8 22 16 16 16H8C2 16 2 8 8 8Z' }
+  }
+})
 
 // One ground colour per escutcheon. The light charges take the colour of the actual leaf.
 const palette = {
@@ -23,7 +31,14 @@ const listed = () => catalogue || (Object.keys(emblems).length ? catalogue = Obj
   const {name,title,group,color} = emblems[id]
   return {id,name,title,group,color}
 }) : [])
-const left = ['python','typescript','postgresql','fastapi','docker','mongodb','apacheairflow','apachespark','react']
+const rows = [
+  ['python','typescript','cplusplus','sql'],
+  ['nodedotjs','express','fastapi','react','nextdotjs'],
+  ['postgresql','mysql','oracle','mongodb'],
+  ['redis','snowflake','neo4j'],
+  ['docker','kubernetes','githubactions'],
+]
+const left = rows.flat()
 const right = ['aws-ec2','aws-fargate','aws-lambda',
   'aws-s3','aws-dynamodb','aws-rds','aws-aurora',
   'aws-cloudfront','aws-sagemaker','aws-bedrock']
@@ -120,7 +135,9 @@ export function setBearing(el,edit={}) {
   // editable SVG for alternate tinctures and shield shapes in Studio.
   const service = right.indexOf(symbol)
   const painted = service >= 0 && pigment === 'original' && form === (service+2)%4
-  img.src = painted ? asset('art/arms-'+symbol+'.webp') : shieldURL(symbol,pigment,form)
+  const roll = el.dataset.roll === symbol && pigment === 'original' && form === left.indexOf(symbol)%4
+  img.src = roll ? asset('art/roll-'+symbol+'.webp') :
+    painted ? asset('art/arms-'+symbol+'.webp') : shieldURL(symbol,pigment,form)
   img.draggable = false
   img.alt = name ? '' : emblems[symbol]?.name || ''
   const caption = el.querySelector('figcaption') || document.createElement('figcaption')
@@ -143,13 +160,20 @@ export function armorialPage(side,page={}) {
   const first = side==='left'
   const marks = page.symbols || (first?left:right)
   const heading = page.title || (first?'Armorial':'Amazon Web Services')
-  const figures = marks.map((id,i)=>{
+  function figure(id,i) {
     const form = (i+(first?0:2))%4
     const symbol = Object.hasOwn(emblems,id) ? id : ''
-    const name = marks===right && id==='aws-fargate' ? ' data-label="ECS Fargate"' : ''
-    return `<figure class="bearing" data-symbol="${symbol}" data-pigment="original" data-form="${form}"${name}></figure>`
-  }).join('')
-  return `<section class="roll"><h2>${escape(heading)}</h2><div class="bearings${marks.length===10?' ten':''}">${figures}</div></section>`
+    const label = marks===right && id==='aws-fargate' ? 'ECS Fargate' :
+      marks===left && id==='express' ? 'Express.js' : ''
+    const name = label ? ` data-label="${label}"` : ''
+    const roll = marks===left ? ` data-roll="${id}"` : ''
+    return `<figure class="bearing" data-symbol="${symbol}" data-pigment="original" data-form="${form}"${name}${roll}></figure>`
+  }
+  if (marks===left) {
+    const lines = rows.map(row=>`<div class="armorial-line">${row.map(id=>figure(id,left.indexOf(id))).join('')}</div>`)
+    return `<section class="roll small-arms"><h2>${escape(heading)}</h2>${lines.join('')}</section>`
+  }
+  return `<section class="roll"><h2>${escape(heading)}</h2><div class="bearings${marks.length===10?' ten':''}">${marks.map(figure).join('')}</div></section>`
 }
 
 export const heraldry = {get catalogue() { return listed() },palette,shieldSVG,pages}

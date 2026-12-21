@@ -55,6 +55,12 @@ const unseal = (key, bytes) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: byte
 // A twentieth of a second of silence. iOS lets an element play only inside a touch, so it plays
 // this there while the song it waits for is fetched and opened, and may then play that song.
 const silence = 'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA' + 'gICA'.repeat(133)
+// The events an iPhone accepts as asking for sound: a finger lifting off the glass, a click or a
+// key, and a mouse button as it goes down. pointerup is not among them there.
+export function onGesture(listener) {
+  for (const type of ['touchend', 'click', 'keydown']) addEventListener(type, listener, true)
+  addEventListener('pointerdown', e => e.pointerType === 'mouse' && listener(e), true)
+}
 async function sealedFile(name) {
   const response = await fetch(new URL('../sealed/' + name, document.baseURI))
   if (!response.ok) throw Error(response.status)
@@ -159,10 +165,7 @@ export function createMusic(t) {
       mix?.resume()
       play()
     }
-    // A finger grants sound when it lifts, not when it lands; a mouse button or a key when pressed.
-    addEventListener('pointerup', start, true)
-    addEventListener('pointerdown', e => e.pointerType === 'mouse' && start(e), true)
-    addEventListener('keydown', start, true)
+    onGesture(start)
   }
   function blend() {
     if (mix) mix.mix(volume/100,distance/100)

@@ -11,7 +11,7 @@ import { endTurn, single, turn } from './turn.js'
 import { flatten, startBook } from './book3d.js'
 import { bindCover } from './binding.js'
 import { readingGuide } from './guide.js'
-import { createMusic } from './music.js'
+import { createMusic, onGesture } from './music.js'
 import { faces, restoreRuns, runsFor } from './lettering.js'
 
 const book = document.querySelector('#book')
@@ -32,9 +32,21 @@ installNotes(spread,t)
 const audio = new Audio(asset('art/page-turn.mp3'))
 audio.volume = 0.35
 function rustle() {
+  audio.muted = false
   audio.currentTime = 0
   audio.play().catch(() => {})
 }
+// iOS lets an element play outside a touch only once a touch has played it, and a turn sounds a
+// moment after the gesture that asked for it. The first gesture plays the rustle muted to unlock it.
+let rustling = false
+onGesture(() => {
+  if (rustling) return
+  rustling = true
+  audio.muted = true
+  // A turn may already have asked for the rustle and unmuted it: then it plays on.
+  audio.play().then(() => { if (audio.muted) { audio.pause(); audio.currentTime = 0 } }, () => { rustling = false })
+    .finally(() => { audio.muted = false })
+})
 const indexLabel = () => t('Contents', 'Índice')
 const soundLabel = () => t('Sound', 'Sonido')
 // The pages rustle, and the music plays, unless the reader silences them.
