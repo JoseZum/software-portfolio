@@ -720,18 +720,18 @@ h2 { font-size: 8.6cqw; }
   pointer-events: auto;
 }
 html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; }
-.author-notes {
+.author-credits {
   position: absolute;
   right: 8cqw;
   bottom: 10.8cqw;
-  width: 20cqw;
+  width: 22cqw;
+  text-align: center;
   font: italic 3.35cqw/1.1 var(--body);
   color: var(--rubric);
   text-decoration: underline;
   text-underline-offset: .15em;
 }
-.author-notes img { height: 14cqw; margin: 0 auto 1cqw; }
-.author-notes:hover { color: var(--blue); }
+.author-credits:hover { color: var(--blue); }
 
 /* Towns and their pennons share one target. Keep the three centres aligned
    with the printed survey regardless of language or transcription font. */
@@ -1366,7 +1366,7 @@ html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; 
   .text .links {
     gap: 0.65em;
   }
-  .author-notes { bottom: 12cqw; right: 6cqw; width: 25cqw; font-size: 4.3cqw; }
+  .author-credits { bottom: 12cqw; right: 6cqw; width: 25cqw; font-size: 4.3cqw; }
   .diagram button {
     font-size: 4.5cqw;
     min-height: 26cqw;
@@ -2025,6 +2025,51 @@ a.addition { color: var(--rubric); text-decoration: underline; text-underline-of
   .bearing img {
     width: calc(16.9cqw * var(--bearing-size));
     height: calc(19.435cqw * var(--bearing-size));
+  }
+}
+
+/* The smaller roll follows the manuscript's single hairline and red
+   initials. Keep each inscription on the same line as its shield in Studio. */
+.roll.small-arms {
+  inset: 7.8cqw 7.4cqw auto 7cqw;
+}
+.small-arms h2 { margin-bottom: 1.5cqw; }
+.armorial-line {
+  display: flex;
+  justify-content: space-around;
+  height: 19.35cqw;
+}
+.armorial-line:has(> :last-child:nth-child(3)) { margin-inline: 5.2cqw; }
+.armorial-line .bearing {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  color: #523d2d;
+}
+.armorial-line .bearing figcaption {
+  display: block;
+  height: 3.65cqw;
+  margin: 0 0 .96cqw;
+  white-space: nowrap;
+  font-size: calc(var(--letters) * var(--bearing-size) * .86);
+  line-height: 1.13;
+}
+.armorial-line figcaption::first-letter { color: #ac3929; }
+.armorial-line .bearing img {
+  width: calc(12.24cqw * var(--bearing-size));
+  height: calc(13.42cqw * var(--bearing-size));
+}
+.armorial-line:nth-child(odd) .bearing:nth-child(even) { top: -.25cqw; }
+.armorial-line:nth-child(3n) .bearing:first-child { top: .38cqw; }
+#book[data-reading='plain'] .armorial-line .bearing figcaption {
+  font-size: calc(var(--letters) * var(--bearing-size) * .74);
+}
+@media (max-width:930px) {
+  .roll.small-arms { inset: 13cqw 6cqw auto; }
+  .armorial-line { height: 21cqw; }
+  .armorial-line .bearing img {
+    width: calc(13.22cqw * var(--bearing-size));
+    height: calc(14.5cqw * var(--bearing-size));
   }
 }
 

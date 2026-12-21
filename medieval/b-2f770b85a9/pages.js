@@ -2,7 +2,7 @@ import { asset } from './assets.js'
 import { instrument } from './transit.js'
 import { armorialPage } from './armorial.js'
 
-export const names = ['index', 'author', 'projects', 'research', 'armorial', 'contact']
+export const names = ['index', 'author', 'projects', 'research', 'armorial']
 export const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
 export const art = (name, cls = '') => `<img class="${cls}" src="${asset(`art/${name}.webp`)}" alt="" draggable="false">`
 
@@ -30,12 +30,10 @@ export function contents(t) {
       t('Exoplanets and a transit experiment', 'Exoplanetas y un experimento'),
     ],
     ['arms', 'Armorial', t('Tools and cloud services', 'Herramientas y servicios en la nube')],
-    ['falcon', t('Correspondence', 'Correspondencia'), t('Contact and colophon', 'Contacto y colofón')],
   ]
 }
 
 const email = 'josezumbru@gmail.com'
-const writing = 'https://substack.com/@masquebits'
 const linkedin = 'https://www.linkedin.com/in/jos%C3%A9-fabi%C3%A1n-zumbado-ruiz-4ba737368/'
 
 function shield(name, label, url, caption = '') {
@@ -104,16 +102,8 @@ function author(t) {
   ]
 }
 
-function fieldNotes(t) {
-  const label = t('Field notes', 'Apuntes')
-  return `<button class="author-notes" data-gloss="author" aria-haspopup="dialog">${art('scribe')}${label}</button>
-  <template>
-    <h2 id="notes-title">${label}</h2>
-    <p>${t('My work tends to live behind the screen. I write services in Python and TypeScript, design databases and trace requests as they travel between systems.', 'Mi trabajo suele estar detrás de la pantalla. Escribo servicios en Python y TypeScript, diseño bases de datos y sigo las peticiones de un sistema a otro.')}</p>
-    <p>${t('I also write about APIs and software architecture in Spanish.', 'También escribo en español sobre APIs y arquitectura de software.')}</p>
-    ${link(writing, 'Más que Bits')}
-  </template>`
-}
+// The book's credits, in the corner of the author's leaf.
+const credits = t => `<a class="author-credits" href="${asset('sources.html')}" target="_blank" rel="noopener">${t('Illustrations and credits', 'Ilustraciones y créditos')}</a>`
 
 // A chart's plate has no way back: the page of project details it led to is empty.
 function projectReturn(t, slug) {
@@ -416,36 +406,21 @@ function research(t) {
   ]
 }
 
-function contact(t) {
-  return [
-    `<p class="opening">${t('Have a question about a project, a correction for the margins, or a particularly odd light curve? Write to me.', 'Si tenés una pregunta sobre un proyecto, una corrección para el margen o una curva de luz particularmente rara, escribime.')}</p>
-    <div class="mail"><a href="mailto:${email}">${email}</a>
-      <button id="copy" data-email="${email}">${t('Copy address', 'Copiar dirección')}</button></div>
-    <div class="links">${repo('', 'GitHub')}${link(linkedin, 'LinkedIn')}${link(writing, 'Más que Bits')}</div>
-    <div class="birds">${art('piper') + art('listener')}</div>`,
-    `${art('hare', 'hare')}${title(t('Colophon', 'Colofón'))}
-    <p>${t('The city on the first leaf is Nuremberg in 1493. The flowers grew in the margins of French and Flemish Books of Hours. The skin beneath them is a blank leaf from Ghent, written on by no one since the 1470s.', 'La ciudad de la primera hoja es Núremberg en 1493. Las flores crecieron en los márgenes de libros de horas franceses y flamencos. El pergamino es una hoja en blanco de Gante que nadie escribió desde la década de 1470.')}</p>
-    <p class="fine">${t('Vellum courtesy of The Cleveland Museum of Art.', 'Pergamino cortesía del Cleveland Museum of Art.')} ${link('https://commons.wikimedia.org/wiki/File:A_hare_sitting_up_on_its_haunches,_14th_C_Wellcome_L0037337.jpg', t('Hare', 'Liebre'))} · Wellcome Library, London · ${link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')} · ${t('cropped and tinted', 'recorte y ajuste de color')}.</p>
-    ${link(asset('sources.html'), t('Illustrations and credits', 'Ilustraciones y créditos'))}`,
-  ]
-}
-
 export function getPages(chapter, t, key, number, menu) {
   if (!chapter) return index(t, menu)
   const source = names[chapter]
   if (source === 'armorial') return [armorialPage('left'),armorialPage('right')]
   if (source === 'research') return research(t)
-  const [left, right] = {author,projects,contact}[source](t,key)
+  const [left, right] = {author,projects}[source](t,key)
   const label = {
     author: t('The Author', 'El autor'),
     projects: t('Selected Works', 'Proyectos'),
-    contact: t('Correspondence', 'Correspondencia'),
   }[source]
   return [
     `<article class="text">
        <div class="rubric" lang="la">Capitulum ${number}.</div>
        ${title(label)}${left}
-     </article>${source === 'author' ? fieldNotes(t) : ''}`,
+     </article>${source === 'author' ? credits(t) : ''}`,
     source === 'author' ? right : `<article class="text" id="detail">${right}</article>${art('sprig', 'sprig')}`,
   ]
 }
