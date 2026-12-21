@@ -3,9 +3,10 @@
 module.exports = function annals({d,line,at,mirror,spot,faint,wash,loop,rnd,ink,pale,stone,gold,brass,blue,grey,tree}) {
   const azure='#324864', lapis='#506180', wine='#872e26', red='#963c30'
   const green='#465f50', saffron='#ba8549', flesh='#edcfa7', rose='#b77756', hair='#66422e'
+  const sienna='#ba7950'
   const lozenge=(color=brass)=>d('M0 -6L2 -1 6 0 2 1 0 6 -2 1 -6 0 -2 -1Z',color,ink,.65)
   const star=(x,y,s)=>at(x,y,s,lozenge())
-  const head=(x,y,s,angle,left,cap,locks=hair,beard=false)=>{
+  const head=(x,y,s,angle,left,cap,locks=hair,{skin=flesh,shadow=rose,moustache=false}={})=>{
     const capShape=
       cap==='bonnet'?d('M-20 4Q-22 -7 -28 -10Q-22 -29 -1 -28Q12 -27 20 -16Q26 -10 17 -6Q7 -12 -20 4Z','#363341')+
         line('M-22 -3Q-6 -18 16 -11M-18 -15L-6 -23',grey,2)+spot(8,-14,3,gold):
@@ -13,23 +14,25 @@ module.exports = function annals({d,line,at,mirror,spot,faint,wash,loop,rnd,ink,
         wash('M-15 -29L-7 -12 4 -16 1 -32Z',pale,.17)+
         d('M-24 -1Q-5 -16 20 -13L19 -6Q1 -8 -20 6Z',cap)+
         line('M-21 1Q-3 -12 19 -10',brass,1.6)
-    const face=d('M-13 7L8 13 5 30 -16 29Z',flesh)+
+    const face=d('M-13 7L8 13 5 30 -16 29Z',skin)+
       d('M-17 12Q-28 1 -20 -14Q-6 -29 12 -17L7 9Q0 13 -3 24L-10 19 -21 21 -17 16 -24 13Z',locks)+
-      d('M-12 -5Q-1 -19 15 -13Q19 -10 18 1L22 7 17 8Q17 21 10 23Q1 23 -7 11Q-14 9 -14 4Q-14 2 -9 3Z',flesh,ink,1.55)+
-      wash('M-10 -6Q-4 -13 13 -12L0 -8 -4 2Q-4 17 12 21Q1 23 -6 12L-10 8Z',rose,.5)+
+      d('M-12 -5Q-1 -19 15 -13Q19 -10 18 1L22 7 17 8Q17 21 10 23Q1 23 -7 11Q-14 9 -14 4Q-14 2 -9 3Z',skin,ink,1.55)+
+      wash('M-10 -6Q-4 -13 13 -12L0 -8 -4 2Q-4 17 12 21Q1 23 -6 12L-10 8Z',shadow,.5)+
       line('M3 -4Q7 -7 12 -4M14 -3L13 6 16 7M3 0Q7 -2 11 0Q7 3 4 1M-11 6L-9 7',ink,1.25)+
       spot(8,.3,1.25,ink,ink,.4)+line('M10 11Q13 10 16 11M12 14L15 14',wine,1.3)+
       faint(.44,spot(4,6,3.4,rose,'none'))+
-      (beard?d('M-6 6Q-1 14 8 13Q13 17 17 12Q21 23 12 33L11 28 5 35Q5 26 0 25L-1 28Q-8 19 -6 6Z',locks)+
-        line('M-3 14L4 23M3 18L9 29M13 18L13 25',pale,1.45):'')+
+      (moustache?
+        line('M16 -6L17 0 20 6M6 18Q11 22 14 18','#e7ae7b',1.45)+
+        d('M13 9Q16 7 19 10L21 13Q18 14 14 12C10 16 4 15 2 10Q6 12 9 9Q11 8 13 9Z',locks,'#261b18',1.1)+
+        line('M6 13Q9 13 11 10','#734734',.85):'')+
       d('M-18 -6L2 -13Q3 -7 -6 -4L-3 -3 -10 3Q-19 0 -15 10Q-20 7 -21 15L-23 4Z',locks)+
       line('M-19 -5Q-17 0 -11 -4M-18 9L-20 14M-16 11Q-16 15 -12 15',brass,1.35)+capShape
     return at(x,y,s,left?mirror(face):face,angle)
   }
   const hand=d('M-4 -5L5 -7 11 -5 21 -6Q26 -4 20 -2L10 0 15 1Q18 4 13 5Q12 9 6 9L-5 6Z',flesh,ink,1.45)+
     line('M8 2L15 2M8 5L13 5',hair,1)
-  function fingers(x,y,s,a=0){
-    return at(x,y,s,d('M-6 5L-7 -3Q-6 -10 -2 -7Q5 -12 9 -6Q13 1 6 5L3 8H-4Z',flesh)+
+  function fingers(x,y,s,a=0,skin=flesh){
+    return at(x,y,s,d('M-6 5L-7 -3Q-6 -10 -2 -7Q5 -12 9 -6Q13 1 6 5L3 8H-4Z',skin)+
       line('M-3 -6L-1 0M1 -7L3 -2M5 -7L7 -3M-4 4L4 1',hair,1),a)
   }
   function quill(x,y,s,a){
@@ -117,12 +120,12 @@ module.exports = function annals({d,line,at,mirror,spot,faint,wash,loop,rnd,ink,
       wash('M340 153Q340 199 351 242L333 232 331 202 313 222 335 253 318 255 298 202Z','#243e39',.67)+
       line('M340 173L345 216M319 212L329 243M350 226L354 246M342 230L349 244','#aab67a',2.4)+
       d('M284 147L307 132 332 141Q328 160 289 173L279 174Z',saffron)+line('M289 158Q312 151 317 139',pale,2)+
-      head(300,115,1,-24,true,green,'#8d6040',true)+
+      head(300,115,1.04,-24,true,green,'#33231d',{skin:sienna,shadow:'#87402a',moustache:true})+
       d('M323 156Q339 165 329 194Q329 209 305 209Q282 206 251 190L256 171 287 176 300 172 308 164',green,ink,2.2)+
       wash('M326 166Q324 206 284 193L254 182 251 191Q333 232 326 166Z','#192c2b',.4)+
       line('M318 165L312 183 296 177M303 184L274 179M315 196L292 202','#acc68f',2.3)+
       d('M252 170L265 171 259 196 246 191Z',saffron)+line('M260 174L255 191',pale,2)+
-      quill(224,199,1.21,13)+fingers(239,182,1.24,-18)
+      quill(224,199,1.21,13)+fingers(239,182,1.24,-18,sienna)
   }
   function school(){
     return d('M109 192Q117 124 129 117L154 105 200 105 224 112Q239 113 246 136L263 183L232 205 152 210Z','#4c403b',ink,2.2)+
@@ -194,11 +197,15 @@ module.exports = function annals({d,line,at,mirror,spot,faint,wash,loop,rnd,ink,
       line('M-18 '+(length+4)+'L-4 '+(length-1)+' -10 '+(length-9)+'M0 '+length+'l13 -7M-4 '+(length+4)+'h26','#605536',2),tilt)
   }
   function standards(){
-    const chevrons=[0,18].map(y=>at(0,y,1,d('M-29 64L0 46 30 64 30 73 0 56 -29 73Z','#d9bd80',ink,1.3))).join('')
+    // Split the winning team's name over two lines to keep each letter
+    // broad enough to read on the blue standard at the size of the leaf.
+    const pymeBoost=line('M-29 64V48H-22C-14 48 -14 57 -22 57H-29M-13 48L-8 56 -3 48M-8 56V64M2 64V48L9 58 15 48V64M31 48H21V64H31M22 56H29',pale,2.8)+
+      line('M-32 70V85H-26C-19 85 -19 77 -26 77H-32M-32 70H-26C-19 70 -19 77 -26 77M-12 70C-19 70 -19 85 -12 85C-5 85 -5 70 -12 70ZM2 70C-5 70 -5 85 2 85C9 85 9 70 2 70ZM20 71C8 66 8 76 15 77C24 79 20 88 11 84M24 70H34M29 71V85',pale,2.53)+
+      d('M-11 95L2 88 15 94 12 97 2 93 -7 98Z',brass,ink,.82)
     const crescent=d('M-25 49Q-17 76 0 74Q20 74 25 49C34 100 -34 100 -25 49Z',pale)+star(0,58,1.4)
     const bilo=line('M-30 53V71M-33 53H-24C-14 53 -16 61 -23 61H-30M-23 61C-14 61 -14 71 -23 71H-33M-9 53V71M-13 53H-5M-13 71H-5M2 53V71H13V67M-1 53H6M26 53C16 53 16 71 26 71C36 71 36 53 26 53Z',pale,3.25)+
       d('M-14 91L-14 83 -19 83 0 74 19 83 14 83 14 91H4V86Q0 82 -3 86V91Z',brass,ink,1.05)
-    return colour(282,134,76,112,1,azure,chevrons,-2)+
+    return colour(282,134,82,112,1,azure,pymeBoost,-2)+
       colour(512,188,73,92,3,green,crescent,2.4)+
       colour(396,161,97,118,2,wine,bilo,.65)
   }

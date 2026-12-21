@@ -428,8 +428,8 @@ function chronicle(t) {
       <h2>${t('Distinctions','Distinciones')}</h2>
       <time class="year" datetime="2026" lang="la">Anno <span>MMXXVI</span></time>
       ${scene('annals',t(
-        'Three standards fly over the tournament field. BILO holds second place. Below, three scholars show that the sum of 2k − 1 from k = 1 to n is n². Each new layer adds an odd number of dots to the square.',
-        'Tres pendones se alzan sobre el campo del torneo. BILO ocupa el segundo lugar. Abajo, tres eruditos muestran que la suma de 2k − 1 desde k = 1 hasta n es n². Cada capa añade un número impar de puntos al cuadrado.'))}
+        'Three standards fly over the tournament field. PymeBoost took first place and BILO second. Below, three scholars show that the sum of 2k − 1 from k = 1 to n is n². Each new layer adds an odd number of dots to the square.',
+        'Tres pendones se alzan sobre el campo del torneo. PymeBoost obtuvo el primer lugar y BILO el segundo. Abajo, tres eruditos muestran que la suma de 2k − 1 desde k = 1 hasta n es n². Cada capa añade un número impar de puntos al cuadrado.'))}
       <section class="hackathon">
         <h3>${rank} <span>II</span> · Costa Rica Tech Week Hackathon</h3>
         <time datetime="2026-05">${t('May','Mayo')}</time>
