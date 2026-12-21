@@ -108,3 +108,20 @@ test('A reader who may hear the songbook hears it from the first touch, and Soun
   await page.waitForTimeout(800)
   expect(await page.evaluate(() => window.played)).not.toContain('blob:')
 })
+
+// The cover waits for the first song as for every leaf, so the music can sound the moment the book opens.
+test('The cover is ready only once the first song is open', async ({ page }) => {
+  const k = randomBytes(32)
+  const wav = Buffer.from('UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=', 'base64')
+  let release
+  const held = new Promise((resolve) => { release = resolve })
+  await page.route('**/sealed/score.bin', (route) => route.fulfill({ body: seal(k, Buffer.from(JSON.stringify([{ title: 'T', game: 'I', sealed: '1.bin' }]))) }))
+  await page.route(/sealed\/\d\.bin$/, async (route) => { await held; route.fulfill({ body: seal(k, wav) }) })
+  await page.route('**/api/music', (route) => route.fulfill({ json: { on: true, order: [], off: [], key: k.toString('hex') } }))
+  await page.goto('/')
+  await page.waitForSelector('html[data-lit]', { timeout: 40000 })
+  await page.waitForTimeout(3000)
+  await expect(page.locator('#front-cover')).not.toHaveAttribute('data-ready')
+  release()
+  await expect(page.locator('#front-cover')).toHaveAttribute('data-ready', '', { timeout: 20000 })
+})
