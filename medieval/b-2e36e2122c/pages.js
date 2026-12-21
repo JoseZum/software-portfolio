@@ -2,7 +2,7 @@ import { asset } from './assets.js'
 import { instrument } from './transit.js'
 import { armorialPage } from './armorial.js'
 
-export const names = ['index', 'author', 'projects', 'systems', 'research', 'armorial', 'contact']
+export const names = ['index', 'author', 'projects', 'research', 'armorial', 'contact']
 export const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
 export const art = (name, cls = '') => `<img class="${cls}" src="${asset(`art/${name}.webp`)}" alt="" draggable="false">`
 
@@ -24,7 +24,6 @@ export function contents(t) {
       t('Selected Works', 'Proyectos'),
       t('Five projects with source code', 'Cinco proyectos con código fuente'),
     ],
-    ['vessel', t('Data Systems', 'Sistemas de datos'), t('The journey of an order', 'El viaje de un pedido')],
     [
       'dragon',
       t('Research', 'Investigación'),
@@ -116,9 +115,10 @@ function fieldNotes(t) {
   </template>`
 }
 
+// A chart's plate has no way back: the page of project details it led to is empty.
 function projectReturn(t, slug) {
-  const label = slug.includes('/') ? t('Project details','Ver proyecto') : slug === 'contents' ? t('Contents','Índice') : t('Projects','Proyectos')
-  return `<a class="election-return" href="#${slug}"><span aria-hidden="true">☜</span> ${label}</a>`
+  if (!slug) return ''
+  return `<a class="election-return" href="#${slug}"><span aria-hidden="true">☜</span> ${t('Projects','Proyectos')}</a>`
 }
 
 // The T is a headpiece. The S takes the place of the first letter only in the painted reading.
@@ -350,20 +350,6 @@ function steps(t) {
   ]
 }
 
-function systems(t) {
-  const nodes = steps(t)
-  return [
-    `<p class="opening">${t('An order arrives at a restaurant in Cartago. By the end of the day, it is one point in a chart. What happened in between?', 'Un restaurante de Cartago recibe un pedido. Al final del día, ese pedido es un punto en un gráfico. ¿Qué pasó en el camino?')}</p>
-    <p>${t('For my restaurant analytics project, I built a pipeline to turn order records into a warehouse that can answer questions about demand.', 'En mi proyecto de analítica de restaurantes, construí un flujo que transforma registros de pedidos en un almacén de datos para estudiar la demanda.')}</p>
-    <p>${t('A separate route through Neo4j uses street data from OpenStreetMap to plan deliveries.', 'En paralelo, un grafo en Neo4j usa la red vial de OpenStreetMap para planear entregas.')}</p>
-    ${repo('restaurantes-olap', t('View the repository', 'Ver el repositorio'))}`,
-    `${title(t('The data pipeline', 'El flujo de datos'))}
-    <p class="hint">${t('Select a figure to follow the order.', 'Elegí una figura para seguir el pedido.')}</p>
-    <div class="diagram">${nodes.map(([img, name], i) => `<button data-stage="${i}" aria-pressed="${i === 0}">${art(img)}${name}${i < 4 ? `<span class="arrow" aria-hidden="true">${'→→⤶←'[i]}</span>` : ''}</button>`).join('')}</div>
-    <div id="explanation" class="explanation" aria-live="polite">${explain(0, t)}</div>`,
-  ]
-}
-
 export function explain(stage, t) {
   const [, , heading, body] = steps(t)[stage]
   return `<h3>${romans[stage]}. ${heading}</h3><p>${body}</p>`
@@ -449,11 +435,10 @@ export function getPages(chapter, t, key, number, menu) {
   const source = names[chapter]
   if (source === 'armorial') return [armorialPage('left'),armorialPage('right')]
   if (source === 'research') return research(t)
-  const [left, right] = {author,projects,systems,contact}[source](t,key)
+  const [left, right] = {author,projects,contact}[source](t,key)
   const label = {
     author: t('The Author', 'El autor'),
     projects: t('Selected Works', 'Proyectos'),
-    systems: t('An order’s journey', 'El viaje de un pedido'),
     contact: t('Correspondence', 'Correspondencia'),
   }[source]
   return [
