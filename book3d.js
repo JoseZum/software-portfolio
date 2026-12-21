@@ -703,7 +703,30 @@ export function startBook(env) {
     flatten()
     env.cover?.loaded()
   }
-  canvas.addEventListener('webglcontextlost', unlight)
+  // iOS suspends a page the reader leaves, and meanwhile it can cancel the page's decodes and take
+  // its GL context. Both wait for the reader to come back instead of laying the book flat for the visit.
+  let hides = 0
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hides++ })
+  const back = () => new Promise((resolve) => {
+    if (!document.hidden) return resolve()
+    document.addEventListener('visibilitychange', function shown() {
+      if (document.hidden) return
+      document.removeEventListener('visibilitychange', shown)
+      resolve()
+    })
+  })
+  // A lost context reopens the book where the reader was, at most once a minute. Lost again that
+  // soon, or in the editor, the book lies flat as before.
+  canvas.addEventListener('webglcontextlost', () => {
+    let again = editing()
+    try { again ||= Date.now() - Number(sessionStorage.getItem('codexRelit')) < 60000 } catch {}
+    if (again) return unlight()
+    lost = true
+    back().then(() => {
+      try { sessionStorage.setItem('codexRelit', String(Date.now())) } catch {}
+      location.reload()
+    })
+  })
 
   function texture(w, h, internal, lv) {
     const t = gl.createTexture()
@@ -751,7 +774,9 @@ export function startBook(env) {
     const load = (path) => {
       const img = new Image()
       img.src = asset(path)
-      return img.decode().then(() => img)
+      const left = hides
+      return img.decode().then(() => img, (error) =>
+        left === hides && !document.hidden ? Promise.reject(error) : back().then(() => load(path)))
     }
     let fetching
     const full = () => fetching ||= load(src).then((img) => {
@@ -765,9 +790,8 @@ export function startBook(env) {
       if (liteFirst) return betweenFrames(apply)
       apply()
     }, error => {
-      // Leaving the book can cancel an outstanding decode. A failed material
-      // leaves the readable DOM in place, since materials() stays false.
-      if (document.visibilityState !== 'hidden') console.warn('Could not load', src, error)
+      // A failed material leaves the readable DOM in place, since materials() stays false.
+      console.warn('Could not load', src, error)
     })
     if (!liteFirst) t.ready = full()
     else if (phone) {
