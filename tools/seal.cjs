@@ -1,19 +1,19 @@
 // Seal the private songbook for the published book, into main's medieval/sealed beside the builds:
-//   CODEX_WORD=… node tools/seal.cjs ../Medieval-Assets/Musica/playlist.json ../software-portfolio-main/medieval/sealed
-// then commit it on main. Every file is AES-GCM under a key drawn from the word with PBKDF2, the
-// way music.js opens it. The word is written nowhere, and without it the files are noise.
+//   node tools/seal.cjs ../Medieval-Assets/Musica/playlist.json ../software-portfolio-main/medieval/sealed <key file>
+// then commit it on main. Every file is AES-GCM under a fresh random key, the way music.js opens it.
+// The key goes only to <key file>, outside both repositories, and from there into MUSIC_KEY on
+// Vercel, where main's api/music.js hands it out. Without it the files are noise.
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 
-const [manifest, out] = process.argv.slice(2).map((p) => p && path.resolve(p))
-const word = process.env.CODEX_WORD?.trim()
-if (!manifest || !out || !word) throw Error('usage: CODEX_WORD=… node tools/seal.cjs <playlist.json> <folder>')
+const [manifest, out, keyFile] = process.argv.slice(2).map((p) => p && path.resolve(p))
+if (!manifest || !out || !keyFile) throw Error('usage: node tools/seal.cjs <playlist.json> <folder> <key file>')
 const root = path.resolve(__dirname, '..')
 if (out === root || out.startsWith(root + path.sep)) throw Error('Seal the music outside the repository.')
+if (keyFile.startsWith(root + path.sep) || keyFile.startsWith(path.dirname(out) + path.sep)) throw Error('Keep the key outside both repositories.')
 
-const salt = crypto.randomBytes(16)
-const key = crypto.pbkdf2Sync(word, salt, 600000, 32, 'sha256')
+const key = crypto.randomBytes(32)
 const seal = (bytes) => {
   const iv = crypto.randomBytes(12)
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
@@ -27,5 +27,6 @@ const songs = JSON.parse(fs.readFileSync(manifest, 'utf8')).map(({ file, title, 
   fs.writeFileSync(path.join(out, sealed), seal(bytes))
   return { title, game, sealed }
 })
-fs.writeFileSync(path.join(out, 'score.bin'), Buffer.concat([salt, seal(Buffer.from(JSON.stringify(songs)))]))
+fs.writeFileSync(path.join(out, 'score.bin'), seal(Buffer.from(JSON.stringify(songs))))
+fs.writeFileSync(keyFile, key.toString('hex'))
 console.log(`Sealed ${songs.length} songs in ${out}.`)

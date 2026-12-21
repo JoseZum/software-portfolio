@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test'
-import { createCipheriv, pbkdf2Sync, randomBytes } from 'node:crypto'
+import { createCipheriv, randomBytes } from 'node:crypto'
 import { lateRanges } from './late-ranges.js'
 
-// A songbook sealed as tools/seal.cjs seals it, for a word only this test knows.
-const key = (salt) => pbkdf2Sync('prueba', salt, 600000, 32, 'sha256')
+// A songbook sealed as tools/seal.cjs seals it, and main's /api/music as it answers a reader
+// from abroad: the key only for the owner's word, which only this test knows.
 const seal = (k, bytes) => {
   const iv = randomBytes(12)
   const cipher = createCipheriv('aes-256-gcm', k, iv)
@@ -11,10 +11,17 @@ const seal = (k, bytes) => {
 }
 
 test('The o of the author’s name asks for the word, and only the word opens the sealed songbook', async ({ page }) => {
-  const salt = randomBytes(16), k = key(salt)
-  const songs = [{ title: 'Canción de prueba', game: 'I', sealed: '1.bin' }]
-  await page.route('**/sealed/score.bin', (route) => route.fulfill({ body: Buffer.concat([salt, seal(k, Buffer.from(JSON.stringify(songs)))]) }))
-  await page.route('**/sealed/1.bin', (route) => route.fulfill({ body: seal(k, Buffer.alloc(64)) }))
+  const k = randomBytes(32), rule = { on: true, order: [], off: [] }
+  const songs = [{ title: 'Canción de prueba', game: 'I', sealed: '1.bin' }, { title: 'Otra canción', game: 'II', sealed: '2.bin' }]
+  await page.route('**/sealed/score.bin', (route) => route.fulfill({ body: seal(k, Buffer.from(JSON.stringify(songs))) }))
+  await page.route(/sealed\/\d\.bin$/, (route) => route.fulfill({ body: seal(k, Buffer.alloc(64)) }))
+  const saved = []
+  await page.route('**/api/music', (route) => {
+    const body = route.request().postDataJSON()
+    if (body && body.word !== 'prueba') return route.fulfill({ status: 403, json: {} })
+    if (body?.rule) saved.push(body.rule)
+    route.fulfill({ json: { ...rule, key: body ? k.toString('hex') : undefined } })
+  })
   await page.addInitScript(lateRanges)
   await page.goto('/#index')
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'), null, { timeout: 30000 })
@@ -50,6 +57,12 @@ test('The o of the author’s name asks for the word, and only the word opens th
   await word.press('Enter')
   await expect(page.locator('#songList')).toContainText('Canción de prueba')
   await expect(page.locator('#songList')).toBeVisible()
+
+  // The owner's word also sets which songs readers hear, and in what order.
+  await page.locator('.song-admin').nth(1).locator('button').first().tap()
+  await expect(page.locator('#songList [data-song]').first()).toContainText('Otra canción')
+  await page.locator('.song-admin input').first().uncheck()
+  await expect.poll(() => saved.at(-1)).toEqual({ on: true, order: [1, 0], off: [1] })
 
   // Closed and opened again from the other o, it needs no second asking.
   await page.locator('#closeSongs').tap()
