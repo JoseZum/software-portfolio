@@ -153,23 +153,86 @@ function bedrock(){
   }
 }
 
-// Each escutcheon has its own cut, dye and lay of the brush.
+// The charges above stay the same. Each field is cut around its own
+// silhouette, with the divisions following the construction of the device.
 const cuts={
-  ec2:['#bd6336','M8 11Q52 13 92 9L148 8Q146 40 149 79C149 128 117 154 82 174C37 155 11 125 11 94Z',ec2,-.028],
-  fargate:['#ba4d34','M10 7Q57 12 88 9L152 10Q146 43 149 75C148 134 115 158 78 174C40 154 13 133 10 90Q6 48 10 7Z',fargate,.023],
-  lambda:['#ce8533','M11 10L59 9Q108 13 149 10Q146 58 148 84Q152 140 81 175C36 154 16 137 11 94Z',lambda,.048],
-  s3:['#647e4a','M7 10Q52 9 81 13Q109 12 148 9L150 87C149 126 120 157 79 171Q15 145 12 98Z',s3,-.047],
-  dynamodb:['#9d4964','M12 9Q50 11 81 8Q117 7 149 10Q146 59 148 77C151 123 122 154 81 173C50 163 8 125 9 71Z',dynamodb,.019],
-  rds:['#804765','M9 12Q40 13 85 8L152 11L149 89C147 137 103 163 76 175C28 147 12 127 11 94Z',rds,-.039],
-  aurora:['#965379','M8 10L76 9Q119 13 148 9Q152 42 146 96C143 132 113 158 77 173Q11 143 10 91Z',aurora,.041],
-  cloudfront:['#456292','M11 9Q82 14 148 9Q146 58 150 93C149 132 116 157 81 175Q7 145 11 88Z',cloudfront,-.038],
-  sagemaker:['#685594','M8 11Q39 9 80 12L151 8Q145 36 149 74C147 130 130 147 82 174Q14 149 12 96Z',sagemaker,.027],
-  bedrock:['#347d72','M12 9Q66 14 148 9Q153 60 147 98Q143 142 76 172C39 156 11 133 10 85Z',bedrock,.031]
+  // Interlocking squares on a quartered heater.
+  ec2:['#a5462c','M9 8Q72 11 151 7L149 82Q148 121 122 144Q101 163 81 176Q42 154 23 127Q10 111 10 82Z',ec2,-.028],
+  // A broad, round Iberian foot and a slightly drooping chief.
+  fargate:['#ae4433','M10 6Q40 17 80 13Q119 15 149 6L150 105C152 145 121 172 79 172C39 172 9 146 10 108Z',fargate,.023],
+  // An offset notch and an ogee foot.
+  lambda:['#cb842f','M6 30Q22 12 52 10C95 9 119 22 153 7Q144 63 151 103C155 150 129 151 107 157Q85 161 82 175Q72 162 45 157C21 152 8 136 12 107L16 69C47 73 46 28 6 30Z',lambda,.048],
+  // A strap-sided shield with a shallow crown.
+  s3:['#547146','M8 26L78 5 151 24Q147 43 150 88Q155 142 116 151L82 172 42 154Q6 138 10 98Q15 48 8 26Z',s3,-.047],
+  // Split foot, with the bend rising in the direction of the bolt.
+  dynamodb:['#873f5c','M7 9C36 18 63 7 84 7Q125 6 152 22C130 30 130 55 153 58L146 116C143 153 112 176 80 154C48 179 11 155 13 122Q21 65 7 9Z',dynamodb,.019],
+  // The four corners echo the ends of the arrows.
+  rds:['#864469','M11 8L149 10Q144 37 151 57L151 117Q151 154 104 161L81 174 56 161Q9 152 10 119L9 60Q17 40 11 8Z',rds,-.039],
+  // Two scalloped flanks and a long tongue below the stars.
+  aurora:['#593f71','M8 24C37 25 50 6 80 6C109 6 118 23 151 21L144 44Q160 60 145 69C157 101 145 121 131 128L138 144Q120 153 95 153L80 176 63 153Q35 154 20 143L27 129C7 115 5 82 15 71Q0 58 17 44Z',aurora,.041],
+  // A roundel set into a gilt cartouche.
+  cloudfront:['#2e527e','M80 14C118 14 144 42 144 84Q144 142 82 158C28 146 14 116 16 75C17 44 46 15 80 14Z',cloudfront,-.038],
+  // The trefoil shoulders enclose the two halves of the device.
+  sagemaker:['#655383','M12 5Q50 22 80 7Q112 21 148 7L145 31Q129 38 149 56L151 106Q143 133 122 145Q101 161 82 173Q39 153 20 131L9 108 11 58Q31 39 13 31Z',sagemaker,.027],
+  // A fluted German outline with the two tinctures meeting at the trunk.
+  bedrock:['#336f66','M9 8C41 24 52 2 79 14C103 3 121 20 149 8C160 27 137 32 143 50Q151 59 151 78Q148 91 140 95Q138 117 154 130Q146 144 133 137C138 157 110 168 92 156L78 176 66 157C39 169 18 152 26 137Q12 145 6 131Q24 115 20 95Q1 85 16 57C23 42 0 30 9 8Z',bedrock,.031]
 }
-function enamel(d,ground) {
+
+// Draw heraldic ordinaries before the paint is abraded. Only a few arms
+// have a contrasting field, so the ivory charges remain the strongest marks.
+function field(id){
+  if(id==='ec2'){
+    wash('M0 0H80L79 75 0 78ZM79 75L162 72V182H81Z','#c47a32')
+  }else if(id==='fargate'){
+    wash('M-4 116L80 145 164 115V184H0Z','#713732')
+    stroke('M7 122L80 148 154 119',gold,2.6)
+    stroke('M9 126L80 153 154 124',clay,1.45)
+  }else if(id==='lambda'){
+    wash('M-2 156L97 0H161V180H0Z','#9b4b2c')
+    stroke('M0 160L106 -3',gold,2.3)
+  }else if(id==='s3'){
+    for(let i=0;i<3;i++){
+      place(0,130+i*8,1,()=>wash('M-3 0Q21 -9 36 1T73 0T111 0T163 0V65H0Z',
+        ['#c8b379','#425c62','#344763'][i],umber,1.55))
+    }
+  }else if(id==='dynamodb'){
+    wash('M-3 139L148 -8 168 18 0 181Z','#634266',umber,1.34)
+    stroke('M-4 180L162 22','#e4b776',2.4)
+  }else if(id==='rds'){
+    wash('M80 0H160V77L80 76ZM0 75L80 76 82 182H0Z','#3f526f')
+  }else if(id==='aurora'){
+    wash('M0 104Q78 156 132 4H159V180H0Z','#344670')
+    for(const [x,y,s] of [[49,23,.25],[72,142,.25],[108,131,.19],[28,77,.18],[81,25,.13]])place(x,y,s,star)
+  }else if(id==='sagemaker'){
+    wash('M0 23L80 90 162 20V181H0Z','#484971')
+    wash('M0 93L82 145 163 96V180H0Z','#9b5259')
+    stroke('M0 99L82 151 160 104',gold,2)
+  }else if(id==='bedrock'){
+    wash('M80 0Q85 92 79 181H165V0Z','#314f63')
+  }
+}
+function cartouche(){
+  const volute=()=>{
+    wash('M80 15C41 -9 21 17 13 41Q18 33 30 35C36 15 56 19 51 23Q39 24 35 33Q29 49 12 48Q20 57 12 67C1 71 4 90 14 92Q21 95 9 116Q18 116 28 125C24 143 46 164 58 154Q73 145 59 138L23 72C30 24 70 31 80 15Z','#c19661',umber,2.5)
+    stroke('M16 38Q36 -4 76 16M26 33Q29 21 44 18M12 107Q26 97 13 90M26 111Q35 144 58 144',gold,2)
+    stroke('M9 82Q8 69 16 74Q22 80 15 84Q10 83 14 79M32 132Q39 155 52 150Q60 147 52 144',umber,1.8)
+    spot(14,79,3.4,gold,1.2)
+  }
+  volute()
+  g.save()
+  g.translate(160,1)
+  g.scale(-1,1)
+  volute()
+  g.restore()
+  wash('M80 23Q77 13 63 10L74 10 80 3 88 11 98 10Q84 14 80 23ZM57 151Q66 137 81 144Q92 138 103 153Q86 148 91 166L79 178 68 165Q74 149 57 151Z',gold,umber,2)
+  stroke('M80 150L79 172M68 150L79 161 92 150',shade,1.6)
+}
+function enamel(id,d,ground) {
+  if(id==='cloudfront')cartouche()
   wash(d,ground,umber,4.1)
   g.save()
   g.clip(new Path2D(d))
+  field(id)
   // Thin washes over the field run in different directions on each leaf.
   const lean=range(-.54,.58)
   for(let i=0;i<92;i++){
@@ -190,18 +253,18 @@ function enamel(d,ground) {
   g.translate(-.94,-.94)
   stroke(d,'#ffe69cb3',1.46)
   g.restore()
+  g.save()
+  g.clip(new Path2D(d))
   for(let j=0;j<18;j++){
     const x=19+j*6.46,y=14+range(-1.3,1.3)
     if(rand()>.3)stroke('M'+x+' '+y+'l-3 4','#46261d8e',.89)
   }
+  g.restore()
   g.save()
   g.translate(range(-2.5,2.6),range(-1.6,1.9))
   stroke(d,'#281a15ac',1.3)
   g.restore()
-  // A dot of burnished ochre at the foot and two at the shoulders.
-  for(const [x,y,r] of [[23,23,2.3],[136,22,2.1],[80,150,3.2]]) {
-    spot(x+range(-1,1),y,r,gold,1.13)
-  }
+  if(id==='fargate'||id==='sagemaker'||id==='cloudfront')spot(80,138,3.3,gold,1.25)
 }
 function wear(d) {
   g.save()
@@ -257,7 +320,7 @@ async function paint(){
     g=canvas.getContext('2d')
     g.scale(scale,scale)
     g.lineJoin=g.lineCap='round'
-    enamel(d,ground)
+    enamel(id,d,ground)
     place(80,75,.99,()=>{g.translate(-80,-75);draw()},angle)
     wear(d)
     await rub().resize(320).webp({quality:86,alphaQuality:40,effort:6,smartSubsample:true})

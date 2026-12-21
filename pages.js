@@ -411,6 +411,7 @@ function chronicle(t) {
   const inscription = (place, lang, name, level) => `<section class="ink-aside ${place}">
     <h3 lang="${lang}">${name}</h3><p>${level}</p>
   </section>`
+  const rank = `<small>${t('Rank','Puesto')}</small>`
   const japanese = `<img src="${asset('art/chronicle-script.webp')}" alt="日本語" draggable="false">`
   const scene = (name, alt) => `<img class="scene" src="${asset('art/chronicle-'+name+'.webp')}" alt="${alt}" draggable="false">`
   return [
@@ -427,10 +428,10 @@ function chronicle(t) {
       <h2>${t('Distinctions','Distinciones')}</h2>
       <time class="year" datetime="2026" lang="la">Anno <span>MMXXVI</span></time>
       ${scene('annals',t(
-        'Three standards fly over the tournament field. BILO holds second place. Below, three scholars work with a compass, two abacuses and a geometric proof.',
-        'Tres pendones se alzan sobre el campo del torneo. BILO ocupa el segundo lugar. Abajo, tres eruditos trabajan con un compás, dos ábacos y una demostración geométrica.'))}
+        'Three standards fly over the tournament field. BILO holds second place. Below, three scholars show that the sum of 2k − 1 from k = 1 to n is n². Each new layer adds an odd number of dots to the square.',
+        'Tres pendones se alzan sobre el campo del torneo. BILO ocupa el segundo lugar. Abajo, tres eruditos muestran que la suma de 2k − 1 desde k = 1 hasta n es n². Cada capa añade un número impar de puntos al cuadrado.'))}
       <section class="hackathon">
-        <h3 lang="en"><span>II</span> · Costa Rica Tech Week Hackathon</h3>
+        <h3>${rank} <span>II</span> · Costa Rica Tech Week Hackathon</h3>
         <time datetime="2026-05">${t('May','Mayo')}</time>
         <p class="ink-aside">
           <strong>${t('2nd Place','2.º lugar')}</strong><br>
@@ -439,7 +440,7 @@ function chronicle(t) {
         </p>
       </section>
       <section class="contest">
-        <h3><span>VI</span> · ICPC <i>—</i> Costa Rica</h3>
+        <h3>${rank} <span>VI</span> · ICPC <i>—</i> Costa Rica</h3>
         <time datetime="2026-11">${t('November','Noviembre')}</time>
         <p class="ink-aside">
           <strong>${t('6th of 17 teams','6.º de 17 equipos')}</strong><br>

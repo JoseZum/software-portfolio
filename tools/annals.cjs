@@ -46,18 +46,37 @@ module.exports = function annals({d,line,at,mirror,spot,faint,wash,loop,rnd,ink,
       d('M4 4H66V42H4Z','#45362a')+rows.map(row).join('')+
       line('M0 44H68M2 3V43',brass,1.5),angle)
   }
+  // A gnomon wraps the old square on two sides. The j-th layer has
+  // j points along the bottom and j-1 more up the right edge.
   function diagram(){
-    // Euclid I.1, the two compass circles and their common chord.
-    const labels=line('M-37 7L-33 -3 -29 7M-35 4H-31M29 -4V6H33Q39 2 33 0Q38 -4 32 -4ZM30 0H33M3 -54Q-4 -56 -4 -49Q-4 -44 3 -45',ink,1.83)
-    return spot(-24,0,48,'none',hair,1.33)+spot(24,0,48,'none',hair,1.3)+
-      line('M-72 0H72M0 -46V49',blue,1.03)+
-      line('M-24 0L0 -41.57 24 0Z',wine,2.32)+line('M-24 0L0 41.57 24 0',ink,1.2)+
-      labels+spot(-24,0,2,ink)+spot(24,0,2,ink)+spot(0,-41.57,2,ink)+
-      line('M-56 -14L-55 -6M53 -21L57 -14M-7 23L-5 31M6 22L8 30',hair,1.1)
+    const dyes=['#94362a','#334c6c','#a36624','#35594d']
+    const digits=['M-4 -2L1 -6V7M-4 7H5','M-5 -5Q9 -9 0 0Q11 5 -4 8',
+      'M5 -6L-3 -6 -5 0Q8 -3 5 4Q3 9 -5 7','M-5 -5L6 -6 -1 8M-2 1H6']
+    const n=line('M-6 -4L-4 -5 -4 5Q2 -9 5 -3L4 5 8 3',ink,2.1)
+    const pitch=24
+    return at(-50,-49,1,loop(4,i=>{
+      const r=(i+1)*pitch, c=dyes[i]
+      const boundary='M0 '+r+'H'+r+'V0'
+      const inside=i*pitch
+      const band=boundary+'H'+inside+'V'+inside+'H0Z'
+      const dot=(x,y)=>at(x*pitch+12,y*pitch+12,1,spot(0,0,5.55,c,ink,1.05)+
+        line('M-3 -2L-1 -3',brass,1.12))
+      return wash(band,c,.14)+line(boundary,c,1.9)+
+        loop(i+1,j=>dot(j,i))+loop(i,j=>dot(i,j))+
+        at(124,12+i*pitch,1,(i?line('M-20 0H-12M-16 -4V4',c,2):'')+line(digits[i],c,2.8))
+    })+line('M0 96L0 0 96 0M-7 -1H-13V33Q-13 44 -17 48Q-13 51 -13 60V96H-7M1 102V106H35Q43 106 48 110Q51 106 60 106H96V102',ink,1.45)+
+      at(-27,48,1,n)+at(49,116,1,n))
   }
   function reckoning(){
-    // The sum of the first four odd numbers, traced with a split nib.
-    return line('M-2 0L2 -3V8M-1 9H5M11 3H20M15 -1V7M27 -2Q37 -5 30 2Q38 4 28 10M42 4H51M46 0V8M65 -3L59 -2 57 3Q69 2 60 10M71 4H79M75 -1V9M85 -2H95L89 11M87 4H94M101 2H111M101 6H111M119 0L123 -4V9M120 10H126M138 -4Q129 2 132 9Q137 14 140 6Q139 1 132 4',ink,1.96)
+    // Pen-drawn limits above and below the sigma, not part of the summand.
+    const k=line('M0 -7L-1 7M-1 2L7 -4M1 1L7 7',ink,2.1)
+    const n=line('M-5 -3L-3 -5 -4 6Q1 -7 5 -4L4 5 7 3',ink,2.2)
+    const two=line('M-4 -4Q-2 -10 4 -6Q8 -3 -5 6L3 6 6 4',ink,2.25)
+    return line('M19 -6V-9H3L12 -1 3 8H19L20 5',wine,2.56)+
+      at(11,-15,.69,n)+at(1,14,.58,k)+line('M8 13H14M8 16H14M17 12L19 10V18',ink,1.42)+
+      line('M32 -9Q23 -1 31 10M80 -9Q89 1 80 10',ink,2.12)+
+      at(42,0,1,two)+at(53,0,1,k)+line('M63 1H69M72 -4L75 -6V6M72 6H78M90 -2H100M90 3H100',ink,2.13)+
+      at(110,0,1.1,n)+at(122,-8,.72,two)
   }
   function table(){
     return d('M75 224L79 263 65 268 66 271H105L103 266 97 263 99 226M267 221V262L259 267V271H296V266L286 262 290 223Z','#855134')+
@@ -68,11 +87,12 @@ module.exports = function annals({d,line,at,mirror,spot,faint,wash,loop,rnd,ink,
       d('M117 186Q110 184 106 191L118 227 115 262Q114 275 131 273Q183 268 242 276L243 235 238 186Z',pale,ink,1.85)+
       d('M109 192Q110 182 120 187L134 225Q125 219 117 225Z',stone)+
       d('M224 189Q237 179 241 190L253 223Q249 215 237 222Z',stone)+
-      d('M114 259Q123 264 125 257Q125 271 135 271L242 275 243 267Q187 261 121 261L114 259Z',stone)+
-      line('M138 193H153M135 199L153 198M137 204L148 203M138 209L154 208M141 215H157M144 220L151 220M208 216H226M212 220H230M124 234Q167 232 235 236',hair,1.4)+
-      '<g transform="translate(181 207) skewX(14) scale(1 .8)">'+spot(0,0,25,'none',hair,1.5)+
-        line('M0 -25L-22 12H22ZM-22 -12L22 -12 0 25ZM0 0L0 -25',blue,1.87)+spot(0,0,2,wine)+'</g>'+
-      at(132,246,.72,reckoning(),1.2)+
+      d('M114 264Q119 269 123 262Q124 271 135 271L242 275 243 268Q187 265 121 266L114 264Z',stone)+
+      line('M138 193H153M135 199L153 198M137 204L148 203M138 209L154 208M141 215H157M144 220L151 220M208 216H226M212 220H230M209 232L234 233',hair,1.4)+
+      '<g transform="translate(181 207) skewX(14) scale(1 .77)">'+
+        loop(4,i=>at(-22,-23,1,line('M0 '+(12*(i+1))+'H'+(12*(i+1))+'V0',i%2?blue:wine,1.76)))+
+        line('M0 25L-22 25V-23H26',ink,1.6)+'</g>'+
+      at(125,245,.88,reckoning(),1.2)+
       d('M97 196L93 192H107L105 197 111 202 108 208H90L89 203Z',azure)+line('M93 196L105 196M94 203L98 200',gold,2.2)+
       quill(98,192,.72,-48)+
       abacus(255,212,.83,7,[2,5,1,3,0])
@@ -182,5 +202,5 @@ module.exports = function annals({d,line,at,mirror,spot,faint,wash,loop,rnd,ink,
       colour(512,188,73,92,3,green,crescent,2.4)+
       colour(396,161,97,118,2,wine,bilo,.65)
   }
-  return ()=>field()+standards()+faint(.69,at(105,618,.82,diagram(),-8))+at(207,402,1.03,school())
+  return ()=>field()+standards()+at(103,615,.86,diagram(),-4)+at(207,402,1.03,school())
 }
