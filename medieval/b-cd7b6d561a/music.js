@@ -1,4 +1,5 @@
 import { asset } from './assets.js'
+import { lateBy } from './paint.js'
 
 // A short, open courtyard. A few strong stone reflections arrive first,
 // then diffuse sound dies away. The source remains off to the left.
@@ -40,10 +41,55 @@ function acoustics(audio) {
   }
 }
 
+// The published book carries the songbook sealed by tools/seal.cjs, beside its build folders. The
+// owner's word draws the key that opens it, so without the word the files are noise.
+const derive = async (word, salt) => crypto.subtle.deriveKey(
+  { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' },
+  await crypto.subtle.importKey('raw', new TextEncoder().encode(word), 'PBKDF2', false, ['deriveKey']),
+  { name: 'AES-GCM', length: 256 }, false, ['decrypt'])
+const unseal = (key, bytes) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, key, bytes.subarray(12))
+async function sealedFile(name) {
+  const response = await fetch(new URL('../sealed/' + name, document.baseURI))
+  if (!response.ok) throw Error(response.status)
+  return new Uint8Array(await response.arrayBuffer())
+}
+
+// Whether a click lands on an o of the author's name on the first leaf. iOS reads text that opens
+// with a ::first-letter late, and only on the flat page can paint.js tell by how much, so the o's
+// are found there and carried through the lit book's projection by a probe placed over each.
+const letter = document.createRange()
+function onO(e) {
+  const name = e.target.closest?.('#spread h1'), book = name?.closest('#book')
+  if (!book) return false
+  const projection = book.style.transform
+  book.style.transform = 'none'
+  const origin = book.getBoundingClientRect(), boxes = []
+  for (const line of name.children) {
+    const node = [...line.childNodes].find(n => n.nodeType === 3)
+    const late = node ? lateBy(node) : 0
+    for (const { index } of node?.data.matchAll(/o/g) || []) {
+      if (index < late) continue
+      letter.setStart(node, index - late)
+      letter.setEnd(node, index - late + 1)
+      boxes.push(letter.getBoundingClientRect())
+    }
+  }
+  book.style.transform = projection
+  const probe = book.appendChild(document.createElement('i'))
+  const hit = boxes.some(r => {
+    const pad = r.width * .4
+    probe.style.cssText = `position:absolute;left:${r.left-origin.left-pad}px;top:${r.top-origin.top}px;width:${r.width+2*pad}px;height:${r.height}px`
+    const b = probe.getBoundingClientRect()
+    return e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom
+  })
+  probe.remove()
+  return hit
+}
+
 export function createMusic(t) {
   const data = document.getElementById('codex-score')
   const readScore = document.querySelector('#codex-edition[data-studio]') && window.frameElement?.readScore
-  if (!data && !readScore) return null
+  const sealed = !data && !readScore
   const audio = new Audio()
   const menu = document.createElement('dialog')
   menu.id = 'songbook'
@@ -51,7 +97,7 @@ export function createMusic(t) {
   document.body.append(menu)
   menu.addEventListener('pointerdown',event=>event.stopPropagation())
   const get = id=>menu.querySelector('#'+id)
-  let songs, mix, current = 0, volume = 35, distance = 74, failed = false
+  let songs, key, mix, current = 0, volume = 35, distance = 74, failed = false
   try {
     const prefs = JSON.parse(localStorage.getItem('codexMusic'))
     if (prefs) {
@@ -67,15 +113,16 @@ export function createMusic(t) {
   const icon = key=>'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="'+icons[key]+'"/></svg>'
   const stamp = s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
   function progress() {
-    if (!menu.open) return
-    const duration = Number.isFinite(audio.duration) ? audio.duration : 0
     const bar = get('songPosition')
+    if (!menu.open || !bar) return
+    const duration = Number.isFinite(audio.duration) ? audio.duration : 0
     bar.max = duration || 1
     bar.value = audio.currentTime
     bar.setAttribute('aria-valuetext',stamp(audio.currentTime)+' / '+stamp(duration))
     get('songClock').textContent = stamp(audio.currentTime)+' / '+stamp(duration)
   }
   function update() {
+    if (!songs) return
     const playing = !audio.paused && !failed
     const button = document.getElementById('music')
     if (button) {
@@ -94,14 +141,25 @@ export function createMusic(t) {
     if (mix) mix.mix(volume/100,distance/100)
     else audio.volume = volume/100
   }
-  async function play(index) {
+  function hear() {
     if (!mix && typeof AudioContext!=='undefined' && typeof StereoPannerNode!=='undefined') {
       try { mix = acoustics(audio) } catch {}
     }
+  }
+  async function play(index) {
+    hear()
     failed = false
     if (index != null || !audio.src) {
       current = ((index ?? current) + songs.length) % songs.length
       const song = songs[current]
+      if (!song.url && song.sealed) {
+        const chosen = current
+        update()
+        try {
+          song.url = URL.createObjectURL(new Blob([await unseal(key, await sealedFile(song.sealed))], {type:'audio/mpeg'}))
+        } catch { failed = true; return update() }
+        if (chosen !== current) return
+      }
       // The Windows WebKit media backend can read MP3 files but not blobs.
       if (!song.url && !mix && song.fallback && document.baseURI.startsWith('file:')) {
         song.url = new URL(song.fallback,document.baseURI).href
@@ -124,8 +182,38 @@ export function createMusic(t) {
   audio.onplay = audio.onpause = update
   audio.ontimeupdate = audio.ondurationchange = progress
   audio.onerror = ()=>{failed=true;update()}
+  function ask(note = t('Say the word.','Decí la palabra.')) {
+    menu.innerHTML = `
+      <button id="closeSongs" aria-label="${t('Close','Cerrar')}">×</button>
+      <div class="song-heading">
+        <img src="${asset('art/piper.webp')}" alt="">
+        <div><h2 id="songs-title">${t('Music of the realm','Música del reino')}</h2><p role="status">${note}</p></div>
+      </div>
+      <form><label>${t('Word','Palabra')}<input id="songWord" type="password" autocomplete="current-password"
+        autocapitalize="none" spellcheck="false" required autofocus></label></form>
+    `
+    get('closeSongs').onclick = ()=>menu.close()
+    menu.querySelector('form').onsubmit = e=>{ e.preventDefault(); unlock(get('songWord').value) }
+    if (menu.open) get('songWord').focus()
+    else menu.showModal()
+  }
+  async function unlock(word) {
+    // Still inside the tap or key that gave the word, so the songbook may start playing once it opens.
+    hear()
+    mix?.resume()
+    audio.play().catch(()=>{})
+    let bytes
+    try { bytes = await sealedFile('score.bin'); if (!crypto.subtle) throw Error('insecure') }
+    catch { return ask(t('This copy has no music.','Esta copia no trae la música.')) }
+    try {
+      key = await derive(word.trim(), bytes.subarray(0,16))
+      songs = JSON.parse(new TextDecoder().decode(await unseal(key, bytes.subarray(16))))
+    } catch { return ask(t('That is not the word.','Esa no es la palabra.')) }
+    open()
+  }
   function open() {
     if (!songs) {
+      if (sealed) return ask()
       songs = data ? JSON.parse(data.textContent) : readScore()
       if (data) data.textContent = ''
     }
@@ -170,7 +258,7 @@ export function createMusic(t) {
       blend()
       try {localStorage.setItem('codexMusic',JSON.stringify({volume,distance}))} catch {}
     }
-    menu.showModal()
+    if (!menu.open) menu.showModal()
     if (!audio.src) play()
     get('songDistance').disabled = !mix
     if (!mix) {
@@ -183,10 +271,15 @@ export function createMusic(t) {
     const r = menu.getBoundingClientRect()
     if (event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) menu.close()
   })
+  // The sealed songbook has no button: an o of the author's name opens it.
+  if (sealed) document.addEventListener('click', e=>{
+    if (!document.documentElement.hasAttribute('data-design') && onO(e)) open()
+  })
   return {
     open,
     get active() {return menu.open},
     button() {
+      if (sealed) return ''
       const title = t('Music','Música')
       return `<button id="music" aria-haspopup="dialog" aria-label="${title}" class="${audio.paused?'':'playing'}">${icon('notes')}<span>${title}</span></button>`
     },

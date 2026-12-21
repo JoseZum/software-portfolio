@@ -275,7 +275,7 @@ const range = document.createRange()
 // WebKit on iPhones (iOS 26) measures text that opens with a ::first-letter late: the box it gives
 // for a letter belongs to the one the first letter's length further on, and the last letter reads
 // empty. That length is how far such text is measured back.
-function lateBy(node) {
+export function lateBy(node) {
   // The last visible letter: zero-width spaces, joiners and soft hyphens read empty anywhere.
   const last = node.data.search(/[^\s\p{Cf}][\s\p{Cf}]*$/u)
   if (last < 1) return 0
@@ -462,7 +462,8 @@ export function collect(leaf, extras, width) {
   }
   walk(leaf, 1)
   for (const el of extras) walk(el, 1)
-  return { ops, s, W: width, H: Math.round(box.height * s), box, marks:paperMarks(leaf) }
+  const primed = !!leaf.querySelector('.itinerary')
+  return { ops, s, W: width, H: Math.round(box.height * s), box, marks:paperMarks(leaf), primed }
 }
 
 // Decodes everything the list needs before it can be drawn synchronously.
