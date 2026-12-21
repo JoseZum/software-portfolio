@@ -18,7 +18,7 @@ const chart = (map, t) => `<a class="map-link" href="#map/${map}">${t('Map of th
 
 export function contents(t) {
   return [
-    ['scribe', t('The Author', 'El autor'), t('A few words about me', 'Unas palabras sobre mí')],
+    ['scribe', t('The Author', 'El autor'), t('About me and my roadmap', 'Sobre mí y mi camino')],
     [
       'keep',
       t('Selected Works', 'Proyectos'),
@@ -56,12 +56,40 @@ function author(t) {
       ${shield('linkedin','LinkedIn',linkedin)}
       ${shield('mail',t('Email José Fabián','Escribile a José Fabián'),'mailto:'+email)}
     </div>`,
-    `<div class="portrait">${art('scribe')}</div>
-    ${title(t('Field notes', 'Apuntes'))}
+    `<article id="detail" class="itinerary">
+      ${art('itinerary')}
+      <h2>${t('My Roadmap', 'Mi camino')}</h2>
+      <ol>
+        <li class="college">
+          <time datetime="2024">2024</time>
+          <h3 lang="es">Tecnológico de Costa Rica</h3>
+          <p>${t('I started studying Computer Engineering.', 'Empecé a estudiar Ingeniería en Computación.')}</p>
+        </li>
+        <li class="council">
+          <time datetime="2026-02">${t('February 2026', 'Febrero de 2026')}</time>
+          <h3 lang="en">TEE Voting System</h3>
+          <p>${t('I led the team that built TEC’s voting system.', 'Lideré el equipo de voto electrónico del TEC.')}</p>
+        </li>
+        <li class="citadel">
+          <time datetime="2026-09">${t('September 2026', 'Septiembre de 2026')}</time>
+          <h3 lang="en">UPSIDE Foods</h3>
+          <p lang="en">Data Engineer</p>
+          <p class="contractor">${t('via Datalitica', 'vía Datalitica')}</p>
+        </li>
+      </ol>
+    </article>`,
+  ]
+}
+
+function fieldNotes(t) {
+  const label = t('Field notes', 'Apuntes')
+  return `<button class="author-notes" data-gloss="author" aria-haspopup="dialog">${art('scribe')}${label}</button>
+  <template>
+    <h2 id="notes-title">${label}</h2>
     <p>${t('My work tends to live behind the screen. I write services in Python and TypeScript, design databases and trace requests as they travel between systems.', 'Mi trabajo suele estar detrás de la pantalla. Escribo servicios en Python y TypeScript, diseño bases de datos y sigo las peticiones de un sistema a otro.')}</p>
     <p>${t('I also write about APIs and software architecture in Spanish.', 'También escribo en español sobre APIs y arquitectura de software.')}</p>
-    ${link(writing, 'Más que Bits')}`,
-  ]
+    ${link(writing, 'Más que Bits')}
+  </template>`
 }
 
 function projectReturn(t, slug) {
@@ -408,7 +436,7 @@ export function getPages(chapter, t, key, number, menu) {
     `<article class="text">
        <div class="rubric" lang="la">Capitulum ${number}.</div>
        ${title(label)}${left}
-     </article>`,
-    `<article class="text" id="detail">${right}</article>${art('sprig', 'sprig')}`,
+     </article>${source === 'author' ? fieldNotes(t) : ''}`,
+    source === 'author' ? right : `<article class="text" id="detail">${right}</article>${art('sprig', 'sprig')}`,
   ]
 }
