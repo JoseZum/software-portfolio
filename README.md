@@ -95,7 +95,7 @@ La portada y el índice permanecen al principio. El índice enlaza a los capítu
 
 **Export site** descarga un `index.html` autónomo con el lector público. Abrilo para revisar la entrega o publicalo en un sitio estático. La exportación no modifica el repositorio ni publica automáticamente. La animación de las hojas y la lógica del simulador siguen definidas en el código.
 
-Para reconstruir el editor de esta versión, ejecutá `node tools/portable.cjs --studio --front=manuscript ../Entrega/Medieval-Editor-v22.html` desde la raíz. `--fonts=../fonts` suma tu carpeta de fuentes. `--music=../Medieval-Assets/Musica/playlist.json` incluye la música en una copia privada: la herramienta solo la guarda fuera del repositorio, y el lector público no tiene reproductor. Podés elegir también `--front=copy` o `--front=classic`. Sin parámetro de portada, el editor se inicia con el diseño clásico por compatibilidad con los borradores anteriores.
+Para reconstruir el editor de esta versión, ejecutá `node tools/portable.cjs --studio --front=manuscript ../Entrega/Medieval-Editor-v22.html` desde la raíz. `--fonts=../fonts` suma tu carpeta de fuentes. `--music=../Medieval-Assets/Musica/playlist.json` incluye la música en una copia privada: la herramienta solo la guarda fuera del repositorio. El sitio publicado la lleva cifrada (`tools/seal.cjs`) y solo se abre con la palabra del autor. Podés elegir también `--front=copy` o `--front=classic`. Sin parámetro de portada, el editor se inicia con el diseño clásico por compatibilidad con los borradores anteriores.
 
 ## Abrir en local
 

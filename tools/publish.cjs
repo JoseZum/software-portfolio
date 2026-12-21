@@ -20,7 +20,8 @@ const page = path.join(site, 'index.html')
 fs.mkdirSync(site, { recursive: true })
 const previous = fs.existsSync(page) && fs.readFileSync(page, 'utf8').match(/<base href="\/medieval\/(b-[0-9a-f]+)\/"/)?.[1]
 for (const name of fs.readdirSync(site)) {
-  if (name !== previous || name === build) fs.rmSync(path.join(site, name), { recursive: true, force: true })
+  // The sealed songbook (tools/seal.cjs) belongs to no build and stays.
+  if (name !== 'sealed' && (name !== previous || name === build)) fs.rmSync(path.join(site, name), { recursive: true, force: true })
 }
 const dest = path.join(site, build)
 fs.mkdirSync(dest)

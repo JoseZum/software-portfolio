@@ -1,0 +1,60 @@
+import { test, expect } from '@playwright/test'
+import { createCipheriv, pbkdf2Sync, randomBytes } from 'node:crypto'
+import { lateRanges } from './late-ranges.js'
+
+// A songbook sealed as tools/seal.cjs seals it, for a word only this test knows.
+const key = (salt) => pbkdf2Sync('prueba', salt, 600000, 32, 'sha256')
+const seal = (k, bytes) => {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', k, iv)
+  return Buffer.concat([iv, cipher.update(bytes), cipher.final(), cipher.getAuthTag()])
+}
+
+test('The o of the author’s name asks for the word, and only the word opens the sealed songbook', async ({ page }) => {
+  const salt = randomBytes(16), k = key(salt)
+  const songs = [{ title: 'Canción de prueba', game: 'I', sealed: '1.bin' }]
+  await page.route('**/sealed/score.bin', (route) => route.fulfill({ body: Buffer.concat([salt, seal(k, Buffer.from(JSON.stringify(songs)))]) }))
+  await page.route('**/sealed/1.bin', (route) => route.fulfill({ body: seal(k, Buffer.alloc(64)) }))
+  await page.addInitScript(lateRanges)
+  await page.goto('/#index')
+  await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'), null, { timeout: 30000 })
+  const letter = (word, i) => page.evaluate(([word, i]) => {
+    const node = [...document.querySelectorAll('#spread h1 span')].find((s) => s.textContent.startsWith(word)).firstChild
+    const r = document.createRange()
+    r.setStart(node, i)
+    r.setEnd(node, i + 1)
+    const b = r.getBoundingClientRect()
+    return [b.x + b.width / 2, b.y + b.height / 2]
+  }, [word, i])
+  const [J, o, s, Zo] = [await letter('José', 0), await letter('José', 1), await letter('José', 2), await letter('Zumbado', 6)]
+  // From here on the page reads ranges late, as an iPhone does, and must still find the o.
+  await page.evaluate(() => { window.lateRanges = '#spread h1 span' })
+
+  // Another letter of the name is only a letter.
+  for (const other of [s, J]) {
+    await page.touchscreen.tap(...other)
+    await page.waitForTimeout(400)
+    await expect(page.locator('#songbook')).not.toHaveAttribute('open')
+  }
+  await expect(page.locator('#music')).toHaveCount(0)
+
+  await page.touchscreen.tap(...o)
+  const word = page.locator('#songWord')
+  await expect(word).toBeFocused()
+  await word.fill('mala')
+  await word.press('Enter')
+  await expect(page.locator('#songbook [role=status]')).toHaveText(/not the word|no es la palabra/i)
+  await expect(page.locator('#songList')).toHaveCount(0)
+
+  await word.fill('prueba')
+  await word.press('Enter')
+  await expect(page.locator('#songList')).toContainText('Canción de prueba')
+  await expect(page.locator('#songList')).toBeVisible()
+
+  // Closed and opened again from the other o, it needs no second asking.
+  await page.locator('#closeSongs').tap()
+  await expect(page.locator('#songbook')).not.toHaveAttribute('open')
+  await page.waitForTimeout(400)
+  await page.touchscreen.tap(...Zo)
+  await expect(page.locator('#songList')).toBeVisible()
+})

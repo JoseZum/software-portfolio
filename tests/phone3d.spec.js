@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { lateRanges } from './late-ranges.js'
 
 // Touches in the page's own pixels: the phone lays out the 1000-pixel desk, wider than its screen.
 const touch = (page, strokes) => page.evaluate(async (strokes) => {
@@ -355,28 +356,7 @@ test('The painted leaves keep their type size whatever text size the phone asks 
 // iOS 26 WebKit reads a range in text with a ::first-letter that letter's length late. Imitated
 // here, every word the painter measures must still land where it lands without it.
 test('Words and first letters keep their places when ranges read late, as on an iPhone', async ({ page }) => {
-  await page.addInitScript(() => {
-    window.lateRanges = false
-    const lateIn = (node) => {
-      const el = node?.nodeType === 3 && node.parentElement
-      if (!window.lateRanges || !el || [...el.childNodes].find((n) => n.nodeType === 3 && n.data.trim()) !== node) return 0
-      const cs = getComputedStyle(el), fl = getComputedStyle(el, '::first-letter')
-      if (fl.fontSize === cs.fontSize && fl.fontFamily === cs.fontFamily && fl.color === cs.color && fl.cssFloat === 'none' &&
-        !el.matches('[data-piece][data-lettering]')) return 0
-      return node.data.match(/^[\s\p{P}]*[^\s\p{P}](\s*\p{P}+)?/u)?.[0].length || 0
-    }
-    for (const name of ['getClientRects', 'getBoundingClientRect']) {
-      const real = Range.prototype[name]
-      Range.prototype[name] = function () {
-        const k = this.startContainer === this.endContainer ? lateIn(this.startContainer) : 0
-        if (!k) return real.call(this)
-        const r = document.createRange(), n = this.startContainer.data.length
-        r.setStart(this.startContainer, Math.min(n, this.startOffset + k))
-        r.setEnd(this.startContainer, Math.min(n, this.endOffset + k))
-        return real.call(r)
-      }
-    }
-  })
+  await page.addInitScript(lateRanges)
   await page.goto('/#author')
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'))
   const measure = (late) => page.evaluate(async (late) => {
