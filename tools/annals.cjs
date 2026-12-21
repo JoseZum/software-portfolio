@@ -3,30 +3,26 @@
 module.exports = function annals({d,line,at,mirror,spot,faint,wash,loop,rnd,ink,pale,stone,gold,brass,blue,grey,tree}) {
   const azure='#324864', lapis='#506180', wine='#872e26', red='#963c30'
   const green='#465f50', saffron='#ba8549', flesh='#edcfa7', rose='#b77756', hair='#66422e'
-  const sienna='#ba7950'
+  const sienna='#c58960'
   const lozenge=(color=brass)=>d('M0 -6L2 -1 6 0 2 1 0 6 -2 1 -6 0 -2 -1Z',color,ink,.65)
   const star=(x,y,s)=>at(x,y,s,lozenge())
-  const head=(x,y,s,angle,left,cap,locks=hair,{skin=flesh,shadow=rose,moustache=false}={})=>{
-    const capShape=
+  const capShape=cap=>
       cap==='bonnet'?d('M-20 4Q-22 -7 -28 -10Q-22 -29 -1 -28Q12 -27 20 -16Q26 -10 17 -6Q7 -12 -20 4Z','#363341')+
         line('M-22 -3Q-6 -18 16 -11M-18 -15L-6 -23',grey,2)+spot(8,-14,3,gold):
       d('M-20 -3Q-18 -22 -22 -28Q-4 -38 15 -29L18 -9 -4 -4Z',cap)+
         wash('M-15 -29L-7 -12 4 -16 1 -32Z',pale,.17)+
         d('M-24 -1Q-5 -16 20 -13L19 -6Q1 -8 -20 6Z',cap)+
         line('M-21 1Q-3 -12 19 -10',brass,1.6)
-    const face=d('M-13 7L8 13 5 30 -16 29Z',skin)+
+  const head=(x,y,s,angle,left,cap,locks=hair)=>{
+    const face=d('M-13 7L8 13 5 30 -16 29Z',flesh)+
       d('M-17 12Q-28 1 -20 -14Q-6 -29 12 -17L7 9Q0 13 -3 24L-10 19 -21 21 -17 16 -24 13Z',locks)+
-      d('M-12 -5Q-1 -19 15 -13Q19 -10 18 1L22 7 17 8Q17 21 10 23Q1 23 -7 11Q-14 9 -14 4Q-14 2 -9 3Z',skin,ink,1.55)+
-      wash('M-10 -6Q-4 -13 13 -12L0 -8 -4 2Q-4 17 12 21Q1 23 -6 12L-10 8Z',shadow,.5)+
+      d('M-12 -5Q-1 -19 15 -13Q19 -10 18 1L22 7 17 8Q17 21 10 23Q1 23 -7 11Q-14 9 -14 4Q-14 2 -9 3Z',flesh,ink,1.55)+
+      wash('M-10 -6Q-4 -13 13 -12L0 -8 -4 2Q-4 17 12 21Q1 23 -6 12L-10 8Z',rose,.5)+
       line('M3 -4Q7 -7 12 -4M14 -3L13 6 16 7M3 0Q7 -2 11 0Q7 3 4 1M-11 6L-9 7',ink,1.25)+
       spot(8,.3,1.25,ink,ink,.4)+line('M10 11Q13 10 16 11M12 14L15 14',wine,1.3)+
       faint(.44,spot(4,6,3.4,rose,'none'))+
-      (moustache?
-        line('M16 -6L17 0 20 6M6 18Q11 22 14 18','#e7ae7b',1.45)+
-        d('M13 9Q16 7 19 10L21 13Q18 14 14 12C10 16 4 15 2 10Q6 12 9 9Q11 8 13 9Z',locks,'#261b18',1.1)+
-        line('M6 13Q9 13 11 10','#734734',.85):'')+
       d('M-18 -6L2 -13Q3 -7 -6 -4L-3 -3 -10 3Q-19 0 -15 10Q-20 7 -21 15L-23 4Z',locks)+
-      line('M-19 -5Q-17 0 -11 -4M-18 9L-20 14M-16 11Q-16 15 -12 15',brass,1.35)+capShape
+      line('M-19 -5Q-17 0 -11 -4M-18 9L-20 14M-16 11Q-16 15 -12 15',brass,1.35)+capShape(cap)
     return at(x,y,s,left?mirror(face):face,angle)
   }
   const hand=d('M-4 -5L5 -7 11 -5 21 -6Q26 -4 20 -2L10 0 15 1Q18 4 13 5Q12 9 6 9L-5 6Z',flesh,ink,1.45)+
@@ -115,12 +111,29 @@ module.exports = function annals({d,line,at,mirror,spot,faint,wash,loop,rnd,ink,
       d('M102 172L112 167 123 182 112 191Z',gold)+
       at(121,174,.96,hand,22)
   }
+  // Keep the quill and the scribe's line of sight on the same diagonal.
+  function scribeProfile(){
+    const dark='#292126', highlight='#e9ae78'
+    const face=d('M-15 3L6 13 5 30 -16 29Z',sienna)+
+      wash('M-14 10L4 24 5 17Z','#8f4d33',.78)+
+      d('M-14 -9Q-4 -19 15 -12Q18 -6 17 -1L22 6Q22 7 17 8L17 13 16 15Q17 22 11 23Q5 24 -3 17L-9 11Q-15 10 -15 3Q-14 0 -10 3Z',sienna,ink,1.58)+
+      wash('M-8 -5L11 -10 0 -5 -3 1Q-6 14 9 21L2 19 -8 10Z','#903f29',.43)+
+      line('M15 -5L15 -1 19 5M8 19Q12 21 14 18M1 5L6 4',highlight,1.31)+
+      line('M-12 5L-10 8M13 7L16 7',hair,1.3)+
+      d('M0 -3Q5 -7 12 -5L13 -3Q5 -4 0 -3Z',dark,dark,.78)+
+      d('M2 0Q7 -2 11 0Q7 3 2 0Z',pale,ink,1.14)+spot(8,.56,1.3,dark,dark,.44)+
+      d('M4 13Q7 8 15 8L18 11Q10 10 4 13Z',dark,dark,1.12)+
+      line('M10 13H16M12 15L15 15','#713421',1.1)
+    const locks=d('M-21 -5L5 -12C2 -5 -6 -7 -6 -1L-8 6 -10 3C-16 -2 -17 8 -11 11L-14 16 -19 14 -19 17Q-25 10 -21 -5Z',dark,ink,1.4)+
+      line('M-15 0Q-8 -1 -6 -5M-19 5Q-20 10 -16 12M-19 -1L-15 -4','#78604a',1.34)
+    return at(300,115,1.04,mirror(face+locks+capShape(green)),-25)
+  }
   function scholarRight(){
     return d('M273 166Q278 141 312 134Q355 134 352 193Q354 236 362 250Q345 264 316 259L305 213 278 187Z',green,ink,2.4)+
       wash('M340 153Q340 199 351 242L333 232 331 202 313 222 335 253 318 255 298 202Z','#243e39',.67)+
       line('M340 173L345 216M319 212L329 243M350 226L354 246M342 230L349 244','#aab67a',2.4)+
       d('M284 147L307 132 332 141Q328 160 289 173L279 174Z',saffron)+line('M289 158Q312 151 317 139',pale,2)+
-      head(300,115,1.04,-24,true,green,'#33231d',{skin:sienna,shadow:'#87402a',moustache:true})+
+      scribeProfile()+
       d('M323 156Q339 165 329 194Q329 209 305 209Q282 206 251 190L256 171 287 176 300 172 308 164',green,ink,2.2)+
       wash('M326 166Q324 206 284 193L254 182 251 191Q333 232 326 166Z','#192c2b',.4)+
       line('M318 165L312 183 296 177M303 184L274 179M315 196L292 202','#acc68f',2.3)+
