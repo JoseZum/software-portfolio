@@ -1,0 +1,733 @@
+/* The Hours. One board, with a working paper dial set into its tooling. */
+html[data-bound] { overflow: hidden; overscroll-behavior: none; }
+html[data-bound]:not([data-flowing]) { background: #080e19; }
+html[data-lit] { background-image: none; }
+/* Under the opaque paper stage, lay out the opening but never present a flat
+   copy, even while changing the phone's viewport or waiting for a shader. */
+[data-bound]:not([data-lit],[data-flowing]) #book { opacity: 0; --leather: #351d12; }
+[data-bound]:not([data-lit],[data-flowing]) :is(.vellum,.grain) { display: none; }
+#front-cover { display: none; }
+[data-bound] #front-cover {
+  --w: min(86vw, 64svh, 900px);
+  --unit: calc(var(--w) / 100);
+  --ease: cubic-bezier(.2,.72,.28,1);
+  --drop: drop-shadow(0 calc(var(--unit) * .42) calc(var(--unit) * .32) #080207ab);
+  position: fixed;
+  display: grid;
+  inset: 0;
+  z-index: 120;
+  overflow: hidden;
+  background: #080e19;
+  color: #ffdfa0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#front-cover::before, #front-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#front-cover::before {
+  --desk: url(art/lite/table.webp);
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 62% 65% at 43% 30%, #47160724 0, #12050188 66%, #090402db),
+    linear-gradient(#2e12063d, #13090561),
+    #29140b var(--desk) center / cover;
+}
+[data-phone] #front-cover::before { --desk: url(art/phone/table.webp); }
+#front-cover::after {
+  background: radial-gradient(ellipse closest-side, #0f2135, #080e1b 75%, #080911);
+}
+[data-bound=board] #front-cover::before { opacity: 1; }
+[data-bound=board] #front-cover::after { opacity: 0; animation: hours-fade 1.16s both; }
+#open-book {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  perspective: 269.8vh;
+  outline: 0;
+}
+#open-book:focus-visible .hours-invite { outline: 2px solid; outline-offset: .15em; }
+#open-book :where(span, canvas) { display: block; pointer-events: none; }
+#open-book span:not(.sr-only, [lang]) { position: absolute; }
+#open-book .hours-seat {
+  width: var(--w);
+  aspect-ratio: 1000 / 1260;
+  transform-style: preserve-3d;
+  transform: translateY(0) rotateX(0) rotateZ(0);
+}
+[data-bound=board] #open-book .hours-seat {
+  transform: translateY(-3%) rotateX(var(--tip, 10deg)) rotateY(var(--lean, 0deg)) rotateZ(-3deg);
+  transition: transform .4s ease-out;
+  animation: hours-seat 1.2s .1s var(--ease) backwards;
+}
+.hours-hinge, .hours-pile, .hours-front, .hours-hide, .hours-lining {
+  inset: 0;
+  border-radius: 2.8% 3.4% 3.4% 2.8% / 2% 2.5% 2.5% 2%;
+}
+.hours-hinge { transform-origin: left center; transform-style: preserve-3d; }
+.hours-front, .hours-lining { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.hours-front { transform: translateZ(1px); }
+.hours-hide {
+  background: #44291b;
+  box-shadow: inset 0 0 calc(2 * var(--unit)) #2c0d04b5, inset 1px 2px 2px #ffd89c48,
+    inset -2px -2px 2px #220804, 0 var(--unit) 0 #382014, 0 calc(1.3 * var(--unit)) var(--unit) #170602dd;
+}
+[data-tooled=full] .hours-hide { --skin: url(art/hours-board.webp); }
+[data-tooled=small] .hours-hide { --skin: url(art/phone/hours-board.webp); }
+[data-tooled] .hours-hide {
+  background: #472717 var(--skin) center/100% 100%;
+  transform-style: preserve-3d;
+}
+/* The central brass boss sits proud of the hide, casting under its lower rim.
+   Sample the same photograph so tilting the lid needs no second texture. */
+[data-tooled] .hours-hide::after {
+  content: '';
+  position: absolute;
+  left: 35.2%;
+  top: 37.06349%;
+  width: 37.6%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--skin) 56.41026% 52.82805% / 265.95745% 335.10638%;
+  box-shadow: calc(.32 * var(--unit)) calc(.51 * var(--unit)) calc(.38 * var(--unit)) #100702cb,
+    calc(.6 * var(--unit)) calc(.85 * var(--unit)) calc(1.2 * var(--unit)) #16070096;
+  transform: translateZ(calc(1.5 * var(--unit)));
+}
+[data-bound=board]:not([data-tooled]) .hours-hide { background-image: url(art/lite/binding.webp); background-size: cover; }
+.hours-name {
+  left: 6%; top: 11%; width: 93%;
+  font: calc(10 * var(--unit))/1.2 Fraktur, serif;
+}
+[data-tooled] .hours-name { opacity: 0; }
+.hours-pile, .hours-lining {
+  background: #552316;
+  box-shadow: 0 var(--unit) .5px #301109, var(--unit) calc(var(--unit) * 2.1) calc(var(--unit) * 2.4) #090401ce,
+    calc(var(--unit) * 4) calc(var(--unit) * 5) calc(var(--unit) * 9) #0b0304bb;
+}
+.hours-pile {
+  transform: translateY(5.05%) translateZ(-2px);
+  background:
+    linear-gradient(90deg,#351700ba,#ae721b14 11%,#b9700b14 91%,#6a390587) left center / 97% 96% no-repeat,
+    var(--recto) left center / 97% 96% no-repeat #482515;
+}
+.hours-seat {
+  --verso: url(art/lite/vellum-verso.webp);
+  --recto: url(art/lite/vellum-recto.webp);
+}
+[data-phone] .hours-seat {
+  --verso: url(art/phone/vellum-verso.webp);
+  --recto: url(art/phone/vellum-recto.webp);
+}
+.hours-pile::before {
+  content: '';
+  position: absolute;
+  inset: 95% 0 0;
+  border-radius: 0 0 2.7% 3.6% / 0 0 48% 59%;
+  background: #4e2714 url(art/hours-edge.webp) center/100% 100%;
+}
+.hours-pile::after {
+  content: '';
+  position: absolute;
+  width: 6%;
+  height: 10%;
+  left: 26%;
+  bottom: -4.4%;
+  transform: rotate(8deg);
+  clip-path: polygon(0 0,100% 0,100% 100%,48% 73%,0 100%);
+  background: linear-gradient(#190301 0, transparent 65%), repeating-linear-gradient(60deg, #42030750 0 1px, transparent 2px 3px),
+    linear-gradient(90deg,#370006,#cc461d 7%,#800d09 11%,#a62410 87%,#c74b27 93%,#480202);
+}
+.hours-clasp {
+  width: 17.4%;
+  right: -1.4%;
+  aspect-ratio: 180/88;
+  background: url(art/hours-clasp.webp) center / contain no-repeat;
+  filter: var(--drop);
+  transform-origin: right;
+}
+.hours-clasp.top { top: 23.4%; }
+.hours-clasp.bottom { bottom: 19.7%; }
+html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-invite,.hours-opening) { opacity: 0; }
+[data-bound=board] :is(.hours-hide,.hours-pile,.hours-clasp) { animation: hours-appear .95s .29s var(--ease) backwards; }
+[data-bound=board] :is(.hours-invite,.hours-opening) { animation: hours-appear .54s .88s ease-out backwards; }
+.hours-lining { transform: rotateY(180deg); visibility: hidden; }
+#open-book .hours-seat canvas {
+  position: absolute;
+  left: 0;
+  top: 2%;
+  width: 97%;
+  height: 96%;
+  border-radius: 0 3% 2% 0;
+  background: #d6ae71;
+  filter: saturate(1.25) contrast(1.14) brightness(.97);
+  mix-blend-mode: multiply;
+}
+#open-book .hours-pile canvas { opacity: 0; }
+#open-book .hours-lining canvas { left: 3%; border-radius: 3% 0 0 2%; }
+.hours-lining {
+  background: #401b0b url(art/hours-edge.webp) center bottom/100% 5% no-repeat;
+}
+.hours-lining::before {
+  content: '';
+  position: absolute;
+  inset: 2% 0 2% 3%;
+  background:
+    linear-gradient(90deg,#48220c85,#db851111 6%,#f9b93810 77%,#64310658 94%,#311200c9),
+    var(--verso) center/100% 100% #e2c18e;
+  box-shadow: inset .2em .15em .55em #401c006b, 0 .12em .12em #321603be;
+  border-radius: 3% 0 0 2%;
+}
+.hours-lining::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 9.5%;
+  width: 4.8%;
+  height: 15%;
+  transform-origin: 50% 0;
+  transform: rotate(-7deg);
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 90%,0 100%);
+  background: linear-gradient(#310a0399, transparent 80%),linear-gradient(90deg,#561301,#b24720 24%,#8f2913 86%,#4a1302);
+}
+#open-book :is(.hours-invite,.hours-opening) {
+  left: 21%;
+  width: 66%;
+  top: 83.3%;
+  height: 6%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .5em;
+  font: italic max(14px, 5.3 * var(--unit))/1 Fell, Georgia, serif;
+  color: #f2d29b;
+  text-shadow: 0 calc(.35 * var(--unit)) calc(.4 * var(--unit)) #110500, 0 0 .5em #1a0e02;
+}
+.hours-invite svg { width: 1.65em; transition: transform .4s var(--ease); }
+#open-book .hours-opening { visibility: hidden; }
+#front-cover[data-requested] .hours-invite { visibility: hidden; }
+#front-cover[data-requested] .hours-opening { visibility: visible; }
+#open-book:focus-visible .hours-invite svg, #open-book:hover .hours-invite svg { transform: translateX(.15em); }
+#front-cover:lang(es) [lang=en], #front-cover:lang(en) [lang=es] { display: none; }
+
+/* Once the sun is up, a small gilt rule marks real progress on long journeys. */
+#hours-measure {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  text-align: center;
+  color: #debc80;
+  font: italic clamp(16px,4.65 * var(--unit),2.75svh)/1.3 Fell, Georgia, serif;
+  left: 50%;
+  top: calc(50% + var(--w) * .58);
+  width: calc(.73 * var(--w));
+  transform: translateX(-50%);
+  opacity: 0;
+}
+[data-bound=dawn] #hours-measure { opacity: 1; transition: opacity .48s 3.9s; }
+[data-bound=board] #hours-measure { transition: opacity .26s; }
+#hours-measure i {
+  display: block;
+  position: relative;
+  background: #ad844354;
+  margin: .66em auto 0;
+  width: 78%;
+  height: max(1px,.055em);
+}
+#hours-measure i::before, #hours-measure i::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+  background: currentColor;
+}
+#hours-measure i::before {
+  inset: 0;
+  transform-origin: left;
+  transform: scaleX(var(--part,0));
+  transition: transform .42s ease-out;
+}
+#hours-measure i::after {
+  width: .54em;
+  height: .54em;
+  top: 50%;
+  transform: translate(-50%,-50%) rotate(45deg);
+  background: #f3cd85;
+  outline: .045em solid #bb955c;
+  outline-offset: .11em;
+  left: calc(100% * var(--part,0));
+  transition: left .42s ease-out;
+}
+.hours-amount { padding-left: .55em; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  #hours-measure i::before, #hours-measure i::after { transition: none; }
+}
+
+/* The four loose stars lift on their threads as the brass wheel finds its socket. */
+.hours-threads { inset: 0; }
+[data-bound=board] .hours-threads { opacity: 0; animation: hours-fade .85s both; }
+.hours-threads span {
+  --fall: 36%;
+  top: -4%;
+  left: 13%;
+  width: calc(var(--w) * .084);
+  height: var(--fall);
+  transform-origin: 50% 0;
+  background: url(art/hours-star.webp) center bottom / contain no-repeat;
+  animation: hours-threads 3.4s both, hours-sway 5.4s 3.4s ease-in-out infinite;
+}
+.hours-threads span:nth-child(2) { --fall: 24%; left: 24%; width: calc(var(--w) * .049); animation-delay: -.11s,3.29s; animation-duration: 3.4s,3.8s; }
+.hours-threads span:nth-child(3) { --fall: 30%; left: 76%; width: calc(var(--w) * .08); animation-delay: -.05s,3.35s; animation-duration: 3.4s,4.5s; }
+.hours-threads span:nth-child(4) { --fall: 43%; left: 86%; width: calc(var(--w) * .055); animation-delay: .07s,3.47s; animation-duration: 3.4s,6.1s; }
+.hours-threads span::before {
+  content: '';
+  position: absolute;
+  left: 49%; top: 0; bottom: 8%;
+  width: 2%;
+  background: linear-gradient(transparent, #c79547d9);
+}
+@media (max-aspect-ratio: 11/10) {
+  .hours-threads { bottom: 34%; }
+}
+@keyframes hours-threads {
+  0% { transform: translateY(-28%) rotate(9deg); }
+  25% { transform: translateY(5%) rotate(-4deg); }
+  53% { transform: translateY(0) rotate(2deg); }
+  80% { transform: rotate(-1.4deg); }
+  100% { transform: rotate(0); }
+}
+@keyframes hours-sway {
+  25% { transform: rotate(2deg); }
+  75% { transform: rotate(-2deg); }
+}
+
+/* At (540,655) the paper clock settles over the brass impression of its sun. */
+.hours-clock {
+  width: 97.2%;
+  left: 5.4%;
+  top: 13.413%;
+  aspect-ratio: 1;
+  transform: translate(-4.115%,-2.572%);
+}
+[data-bound=board] .hours-clock {
+  transform: scale(.511);
+  animation: hours-dock 1.82s cubic-bezier(.59,0,.19,1) both;
+}
+[data-bound=board][data-tooled] .hours-clock { opacity: 0; }
+[data-bound=board]:not([data-tooled]) .hours-clock { opacity: 1 !important; }
+.hours-signet {
+  inset: 0;
+  color: #c69f62;
+  border-radius: 50%;
+  background: radial-gradient(#243752,#0d1c31 66%,#070b13 75%);
+  transition: opacity .58s ease-out;
+}
+.hours-signet svg { display: block; width: 100%; height: 100%; }
+/* Composite one engraving. Animating groups inside the SVG repaints every
+   detail in WebKit and can starve the first WebGL frame on a phone. */
+.hours-dial {
+  display: block;
+  inset: 0;
+  transform: translateZ(0);
+  will-change: transform;
+  animation: hours-orbit 65s linear infinite;
+}
+.hours-orbits { opacity: .55; }
+@keyframes hours-orbit { to { transform: translateZ(0) rotate(1turn); } }
+.hours-wheel, .hours-sky, .hours-threads { transition: opacity .46s; }
+[data-bound=dusk] :is(.hours-wheel,.hours-sky,.hours-threads),
+[data-signet] :is(.hours-wheel,.hours-sky,.hours-threads) { opacity: 0; }
+html:not([data-bound=dusk],[data-signet]) #front-cover .hours-signet { opacity: 0; }
+html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: none; will-change: auto; }
+#chapter-rose {
+  position: fixed;
+  display: grid;
+  place-items: center;
+  border-radius: 0;
+  z-index: 121;
+  background: radial-gradient(ellipse closest-side,#102035,#080e1b 75%,#080911);
+}
+#chapter-rose .hours-dial { width: min(80vw,62svh); aspect-ratio: 1; }
+@media (prefers-reduced-motion: reduce) {
+  #chapter-rose * { animation: none; }
+}
+.hours-clock::before {
+  content: '';
+  position: absolute;
+  inset: 1%;
+  border-radius: 50%;
+  box-shadow: 0 calc(.6 * var(--unit)) calc(1.8 * var(--unit)) #080102c9;
+}
+.hours-sky {
+  inset: 11.4%;
+  border-radius: 50%;
+  overflow: hidden;
+  isolation: isolate;
+  background: #0e2743 url(art/hours-azurite.webp) center / cover;
+}
+.hours-sky::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 var(--unit) calc(3 * var(--unit)) #0b0507c9, inset 0 0 var(--unit) #0b050788;
+}
+.hours-stars {
+  inset: 0;
+  background: radial-gradient(ellipse 68% 49% at 41% 68%, #ffc354c2 1%, #dda45444 50%, transparent 99%);
+  animation: hours-appear 2.3s .47s both;
+}
+.hours-wheel {
+  inset: 0;
+  background: url(art/hours-wheel.webp) center / contain;
+  animation: hours-wheel 3.55s cubic-bezier(.18,.52,.18,1) both;
+}
+.hour-charm {
+  width: 8%; height: 45%;
+  left: 14%; top: -10%;
+  background: url(art/hours-star.webp) center bottom / contain no-repeat;
+  transform-origin: center top;
+  filter: var(--drop);
+  animation: hours-swing 3.4s .12s both, hours-rock 2.1s 3.52s ease-in-out infinite;
+}
+.hour-charm::before {
+  content: '';
+  position: absolute;
+  left: 48%; top: 0; bottom: 15%;
+  width: 3%;
+  background: #e5b771;
+}
+.hour-charm:nth-of-type(3) { left: 49%; width: 9%; top: -28%; animation-delay: .25s,3.65s; }
+.hour-charm:nth-of-type(4) { left: 81%; width: 6%; animation-delay: -.1s,3.3s; }
+.hours-sun {
+  width: 44%; left: 17%; top: 13%;
+  aspect-ratio: 332/342;
+  animation: hours-rise 2.94s both;
+}
+.hours-sun span {
+  inset: -23%;
+  background: url(art/hours-rays.webp) center / contain no-repeat;
+  animation: hours-rays 3.57s var(--ease) both, hours-travel 46s 3.57s linear infinite;
+}
+.hours-sun::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url(art/hours-sol.webp) center / contain no-repeat;
+  filter: var(--drop);
+}
+.hours-moon {
+  width: 20%;
+  left: 61%;
+  top: 16%;
+  aspect-ratio: 164/250;
+  background: url(art/hours-luna.webp) center / contain;
+  transform-origin: 50% -70%;
+  filter: var(--drop);
+  animation: hours-wane 2.92s both;
+}
+.hours-cloud {
+  width: 42%;
+  filter: var(--drop);
+  animation: hours-drift 3.18s both, hours-breeze 9s 3.18s ease-in-out infinite;
+}
+.hours-cloud.west {
+  left: -14%;
+  top: 32%;
+  aspect-ratio: 332/194;
+  background: url(art/hours-mist-0.webp) center / contain;
+  --in: 97%;
+}
+.hours-cloud.east {
+  right: -17%;
+  top: 36%;
+  aspect-ratio: 332/179;
+  background: url(art/hours-mist-1.webp) center / contain;
+  --in: -107%;
+  animation-delay: .12s,3.3s;
+  animation-duration: 3.18s,11s;
+}
+.hours-city {
+  width: 107%;
+  aspect-ratio: 724/503;
+  top: 43.5%;
+  left: -5%;
+  background: url(art/hours-city.webp) center / contain;
+  filter: var(--drop);
+  animation: hours-town 2.56s var(--ease) both;
+}
+/* On a slow connection let the sky move quietly above the city. These use the
+   independent rotate/translate properties so the sunrise never restarts. */
+[data-bound=board] :is(.hour-charm,.hours-sun span,.hours-cloud,.hours-threads span) { animation-play-state: running, paused; }
+[data-tooled] .hours-sun {
+  translate: 25% 31.5%;
+  scale: 2.39;
+  transition: translate .63s 1s var(--ease), scale .63s 1s var(--ease);
+}
+[data-tooled] :is(.hours-cloud,.hours-moon,.hours-city,.hour-charm) {
+  opacity: 0;
+  transition: opacity .35s 1s;
+}
+@keyframes hours-travel { to { rotate: 1turn; } }
+@keyframes hours-breeze { 50% { translate: calc(var(--in) * .22) -6%; } }
+@keyframes hours-rock { 25% { rotate: 6deg; } 75% { rotate: -6deg; } }
+@keyframes hours-fade { from { opacity: 1; } to { opacity: 0; } }
+@keyframes hours-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hours-seat { from { transform: translateY(0) rotateX(0) rotateZ(0); } }
+@keyframes hours-dock {
+  0%, 6% { transform: translate(-4.115%,-2.572%); opacity: 1; }
+  70% { transform: translate(0,0) scale(.511); opacity: 1; animation-timing-function: ease-in-out; }
+  100% { transform: translate(0,0) scale(.511); opacity: 0; }
+}
+@keyframes hours-wheel { from { transform: rotate(-106deg); } }
+@keyframes hours-rays { from { transform: rotate(-45deg) scale(.6); opacity: .15; } }
+@keyframes hours-swing {
+  0% { transform: rotate(27deg) translateY(-26%); }
+  30% { transform: rotate(-13deg); }
+  57% { transform: rotate(7deg); }
+  78% { transform: rotate(-3deg); }
+  94% { transform: rotate(1deg); }
+}
+@keyframes hours-wane {
+  from { transform: translate(-122%,12%) rotate(26deg); }
+  63% { transform: translate(4%,-5%) rotate(-8deg); }
+  85% { transform: rotate(3deg); }
+}
+@keyframes hours-rise {
+  0%, 8% { transform: translate(-15%,115%) rotate(-38deg); }
+  74% { transform: translate(-1%,-5%) rotate(3deg); }
+  90% { transform: translateY(2%) rotate(-1deg); }
+}
+@keyframes hours-drift {
+  from { transform: translate(var(--in), 54%) rotate(-8deg); }
+  42% { transform: translate(calc(var(--in) * .45), -18%) rotate(4deg); }
+  to { transform: translate(0); }
+}
+@keyframes hours-town {
+  from { transform: translateY(27%); }
+  57% { transform: translateY(0); }
+  70% { transform: translateY(1.5%); }
+}
+[data-bound=dusk] .hours-sky *, [data-bound=dusk] .hours-wheel, [data-bound=dusk] .hours-threads * {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hours-threads { visibility: hidden; }
+  #front-cover::after, #front-cover *, .hours-hide::before { animation: none !important; transition: none !important; }
+}
+
+/* The marginal hand points along the first swipe. The whole sheet underneath it
+   accepts gestures. Only the three controls take pointer events. */
+#reading-guide {
+  --gap: max(.6em, env(safe-area-inset-bottom));
+  --cream: #fff0cf;
+  --leaf-gold: #f2cc83;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+  font: calc(17px * var(--phone-zoom,1))/1.24 Fell, Georgia, serif;
+  color: var(--cream);
+  text-shadow: 0 .08em .24em #110500;
+}
+[data-bound] #reading-guide, html[data-phone]:not([data-lit]) #reading-guide { display: none; }
+#instructions:not([hidden]) { animation: guide-arrive .46s both; }
+#instructions strong { display: block; font-size: 1.42em; font-weight: 400; }
+.guide-turn > span:last-child { display: block; margin-top: .2em; color: var(--leaf-gold); font-style: italic; }
+.guide-hand {
+  width: 8.2em;
+  height: 2.5em;
+  position: relative;
+  margin: 0 auto .4em;
+  display: flex;
+  align-items: center;
+  color: var(--leaf-gold);
+}
+.guide-hand svg { transform: rotate(180deg); width: 44%; }
+.guide-hand i {
+  position: absolute;
+  right: 0;
+  width: 3.9em;
+  aspect-ratio: 248 / 164;
+  background: url(art/exo-hand.webp) center / contain no-repeat;
+  filter: brightness(0) invert(95%) sepia(21%) saturate(669%) hue-rotate(329deg);
+  animation: guide-swipe 2.15s .45s 2 both;
+}
+.guide-zoom {
+  display: flex;
+  width: min(100%,24em);
+  justify-content: space-evenly;
+  font-size: .92em;
+  color: var(--leaf-gold);
+  font-style: italic;
+}
+.guide-zoom div { width: 48%; }
+.guide-zoom div + div { border-left: 1px solid #edc27266; }
+#instructions .guide-zoom strong { color: var(--cream); font-size: 1.18em; font-style: normal; }
+.guide-zoom svg { display: block; width: 2.5em; margin: 0 auto .24em; }
+.guide-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: 0;
+  right: max(.62em,env(safe-area-inset-right));
+  color: var(--leaf-gold);
+}
+.guide-steps button {
+  min-width: 2.68em;
+  min-height: 2.68em;
+  color: inherit;
+  pointer-events: auto;
+  text-shadow: inherit;
+  line-height: 1;
+  touch-action: manipulation;
+}
+.guide-steps button:focus-visible { outline: .12em solid #fff0b5; outline-offset: -.06em; }
+.guide-steps button:hover { color: white; }
+.guide-steps button:disabled { opacity: .28; cursor: default; }
+.guide-steps [data-leaf] { display: none; }
+.guide-steps [data-leaf] svg { width: 2.6em; }
+.guide-steps [data-leaf="-1"] svg { transform: rotate(180deg); }
+#reading-guide:not([data-show]) #guide-toggle {
+  font-size: 1.16em;
+  min-width: 2.3em;
+  min-height: 2.45em;
+  padding: .1em 0 .35em;
+  background:
+    linear-gradient(90deg,transparent 6%,#d68f47 7%,transparent 11% 89%,#d68f47 93%,transparent 94%),
+    linear-gradient(90deg,#421307,#882310 17%,#691308 84%,#390b03);
+  clip-path: polygon(6% 0,94% 0,94% 100%,50% 84%,6% 100%);
+}
+#reading-guide[data-show] .guide-steps { top: auto; bottom: var(--gap); left: 50%; right: auto; transform: translateX(-50%); }
+#reading-guide[data-show] #guide-toggle {
+  font-style: italic;
+  padding-inline: .85em;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: .28em;
+  text-decoration-thickness: 1px;
+}
+#reading-guide[data-show]:not([data-room]) {
+  background: linear-gradient(transparent max(0%,100% - 17em),#120803ed calc(100% - 9.4em),#100703fa);
+}
+#reading-guide:not([data-room]) #instructions:not([hidden]) {
+  display: flex;
+  position: absolute;
+  bottom: calc(3.4em + var(--gap));
+  left: 0; right: 0;
+  justify-content: center;
+  align-items: center;
+  gap: 1em;
+  padding: 0 .65em;
+}
+#reading-guide:not([data-room]) .guide-hand { height: 2em; }
+#reading-guide[data-touch]:not([data-room]) #instructions { flex-direction: column; }
+#reading-guide[data-touch]:not([data-room])[data-show] {
+  background: linear-gradient(transparent max(0%,100% - 22em), #100703eb calc(100% - 15em), #100603fa);
+}
+#reading-guide[data-room][data-show] {
+  background: linear-gradient(#0e0602c9, #14070066 calc(49% - 62vw), transparent calc(50% - 56vw),
+    transparent calc(50% + 56vw), #14070077 calc(51% + 62vw), #0e0602db);
+}
+[data-room] .guide-turn, [data-room] .guide-zoom {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+}
+[data-room] #instructions { position: absolute; inset: 0; }
+[data-room] .guide-turn { top: calc(25% - 28vw); }
+[data-room] .guide-zoom { top: calc(75% + 28vw - 1.55em); max-width: 24em; }
+[data-room][data-short] .guide-zoom svg { display: none; }
+[data-room][data-short] .guide-hand { margin-bottom: 0; }
+[data-room][data-short] .guide-turn { top: calc(25% - 29vw); }
+[data-room][data-short] .guide-zoom { top: calc(75% + 28vw - 1.8em); }
+#reading-guide[data-strip] .guide-steps {
+  top: auto;
+  bottom: max(var(--gap), 2vh);
+  left: 50%;
+  right: auto;
+  width: min(92%,22em);
+  transform: translateX(-50%);
+  justify-content: space-between;
+}
+#reading-guide[data-strip] [data-leaf] {
+  display: grid;
+  place-items: center;
+  min-width: 4.4em;
+  min-height: max(3.05em, calc(46px * var(--phone-zoom,1)));
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.guide-steps [data-leaf] svg { pointer-events: none; }
+.guide-steps [data-leaf]:active:not(:disabled) { color: #fff4dc; transform: scale(.88); }
+@media (prefers-reduced-motion: no-preference) {
+  #reading-guide[data-waiting="1"] [data-leaf="1"] svg,
+  #reading-guide[data-waiting="-1"] [data-leaf="-1"] svg {
+    animation: guide-wait .52s .14s ease-in-out infinite alternate;
+  }
+  @keyframes guide-wait { to { transform: translateX(.42em); opacity: .55; } }
+  #reading-guide[data-waiting="-1"] [data-leaf="-1"] svg { animation-name: guide-wait-back; }
+  @keyframes guide-wait-back { to { transform: translateX(-.42em) rotate(180deg); opacity: .55; } }
+}
+#reading-guide[data-room][data-short] .guide-steps { bottom: max(.08em,env(safe-area-inset-bottom)); }
+#reading-guide[data-strip]:not([data-show]) #guide-toggle {
+  padding: 0;
+  background: none;
+  clip-path: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .22em;
+}
+#reading-guide[data-strip]:not([data-show]) .guide-steps { opacity: .8; }
+@media (orientation: landscape) {
+  #reading-guide[data-touch]:not([data-room]) #instructions { flex-direction: row; gap: 2em; }
+  [data-touch] .guide-turn { max-width: 23em; }
+  #reading-guide[data-touch]:not([data-room])[data-show] {
+    background: linear-gradient(transparent max(0%,100% - 17em),#120803ec calc(100% - 10em),#100703fa);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #reading-guide { font-size: clamp(calc(14px * var(--phone-zoom,1)),4.24vw,calc(17px * var(--phone-zoom,1))); }
+}
+@media (min-width: 931px) {
+  #reading-guide:not([data-touch])[data-show] {
+    background: linear-gradient(transparent calc(100% - 6em),#0d0603e6 calc(100% - 3.3em),#100703fa);
+  }
+  #reading-guide:not([data-touch]) #instructions:not([hidden]) {
+    bottom: .42em;
+    padding: 0;
+    right: 1em;
+    left: 1em;
+  }
+  #reading-guide:not([data-touch])[data-show] .guide-steps {
+    left: auto; right: .7em; bottom: .33em; transform: none;
+  }
+  #reading-guide:not([data-touch]) .guide-turn { position: relative; }
+  #reading-guide:not([data-touch]) .guide-hand { position:absolute; right: 110%; top: .41em; }
+  #reading-guide:not([data-touch]) strong { font-size: 1.17em; }
+  #reading-guide:not([data-touch]) .guide-turn span:last-child { margin-top: .02em; font-size: .94em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #instructions:not([hidden]), .guide-hand i { animation: none; }
+}
+@keyframes guide-arrive { from { opacity: 0; } }
+@keyframes guide-swipe {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  40%, 55% { transform: translateX(-63%) rotate(-8deg); }
+}
