@@ -41,12 +41,16 @@ function acoustics(audio) {
   }
 }
 
-// The published book carries the songbook sealed by tools/seal.cjs, beside its build folders. The
-// owner's word draws the key that opens it, so without the word the files are noise.
-const derive = async (word, salt) => crypto.subtle.deriveKey(
-  { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' },
-  await crypto.subtle.importKey('raw', new TextEncoder().encode(word), 'PBKDF2', false, ['deriveKey']),
-  { name: 'AES-GCM', length: 256 }, false, ['decrypt'])
+// The published book carries the songbook sealed by tools/seal.cjs, beside its build folders.
+// main's /api/music hands its key to visitors from Costa Rica while the owner keeps the music on,
+// and to the owner, whose word also lets them order the songs and switch them off for everyone.
+async function steward(body) {
+  const response = await fetch('/api/music', body ? {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {})
+  if (response.status === 403) throw Error('word')
+  if (!response.ok) throw Error(response.status)
+  return response.json()
+}
 const unseal = (key, bytes) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, key, bytes.subarray(12))
 async function sealedFile(name) {
   const response = await fetch(new URL('../sealed/' + name, document.baseURI))
@@ -97,12 +101,14 @@ export function createMusic(t) {
   document.body.append(menu)
   menu.addEventListener('pointerdown',event=>event.stopPropagation())
   const get = id=>menu.querySelector('#'+id)
-  let songs, key, mix, current = 0, volume = 35, distance = 74, failed = false
+  // all: every sealed song; songs: those this reader hears, in the owner's order.
+  let all, songs, mix, word, rule, current = 0, volume = 100, distance = 74, failed = false, hushed = false
   try {
     const prefs = JSON.parse(localStorage.getItem('codexMusic'))
     if (prefs) {
       if (Number.isFinite(prefs.volume)) volume = prefs.volume
       if (Number.isFinite(prefs.distance)) distance = prefs.distance
+      hushed = prefs.hushed === true
     }
   } catch {}
   const icons = {
@@ -137,6 +143,24 @@ export function createMusic(t) {
     get('songNow').textContent = failed ? t('Playback failed. Try again.','No se pudo reproducir. Volvé a intentarlo.') : songs[current].title
     progress()
   }
+  const remember = () => { try {localStorage.setItem('codexMusic',JSON.stringify({volume,distance,hushed}))} catch {} }
+  // Readers who may hear the songbook hear it from their first touch or key: browsers allow sound
+  // no sooner. The element is started inside that gesture, as iOS asks, before the song is opened.
+  function greet() {
+    if (hushed || !songs || word) return
+    const start = (e) => {
+      removeEventListener('pointerdown', start, true)
+      removeEventListener('keydown', start, true)
+      if (audio.src || e?.target?.closest?.('#music, #songbook')) return
+      hear()
+      mix?.resume()
+      audio.play().catch(()=>{})
+      play()
+    }
+    if (navigator.userActivation?.hasBeenActive) return start()
+    addEventListener('pointerdown', start, true)
+    addEventListener('keydown', start, true)
+  }
   function blend() {
     if (mix) mix.mix(volume/100,distance/100)
     else audio.volume = volume/100
@@ -152,11 +176,11 @@ export function createMusic(t) {
     if (index != null || !audio.src) {
       current = ((index ?? current) + songs.length) % songs.length
       const song = songs[current]
-      if (!song.url && song.sealed) {
+      if (!song.url && song.key) {
         const chosen = current
         update()
         try {
-          song.url = URL.createObjectURL(new Blob([await unseal(key, await sealedFile(song.sealed))], {type:'audio/mpeg'}))
+          song.url = URL.createObjectURL(new Blob([await unseal(song.key, await sealedFile(song.sealed))], {type:'audio/mpeg'}))
         } catch { failed = true; return update() }
         if (chosen !== current) return
       }
@@ -182,6 +206,35 @@ export function createMusic(t) {
   audio.onplay = audio.onpause = update
   audio.ontimeupdate = audio.ondurationchange = progress
   audio.onerror = ()=>{failed=true;update()}
+  // Open the score with the key /api/music gave, and follow the owner's rule.
+  async function admit(answer) {
+    if (!answer.key) return false
+    rule = { on: answer.on !== false, order: answer.order || [], off: answer.off || [] }
+    if (!all) {
+      const key = await crypto.subtle.importKey('raw', Uint8Array.from(answer.key.match(/../g), h => parseInt(h, 16)), 'AES-GCM', false, ['decrypt'])
+      all = JSON.parse(new TextDecoder().decode(await unseal(key, await sealedFile('score.bin'))))
+      for (const song of all) song.key = key
+    }
+    arrange()
+    return true
+  }
+  function arrange() {
+    const playing = songs?.[current]
+    const order = [...new Set(rule.order)].filter(i => all[i])
+    for (const i of all.keys()) if (!order.includes(i)) order.push(i)
+    songs = order.filter(i => word || !rule.off.includes(i)).map(i => all[i])
+    current = Math.max(0, songs.indexOf(playing))
+    if (!songs.length) songs = null
+  }
+  // The owner's changes count for every reader from their next visit.
+  async function keep(change) {
+    Object.assign(rule, change)
+    arrange()
+    open()
+    const status = get('songRule')
+    try { await steward({ word, rule }); status.textContent = t('Saved for every reader.','Guardado para todos.') }
+    catch { status.textContent = t('Not saved. Try again.','No se guardó. Volvé a intentarlo.') }
+  }
   function ask(note = t('Say the word.','Decí la palabra.')) {
     menu.innerHTML = `
       <button id="closeSongs" aria-label="${t('Close','Cerrar')}">×</button>
@@ -197,18 +250,20 @@ export function createMusic(t) {
     if (menu.open) get('songWord').focus()
     else menu.showModal()
   }
-  async function unlock(word) {
+  async function unlock(given) {
     // Still inside the tap or key that gave the word, so the songbook may start playing once it opens.
     hear()
     mix?.resume()
     audio.play().catch(()=>{})
-    let bytes
-    try { bytes = await sealedFile('score.bin'); if (!crypto.subtle) throw Error('insecure') }
-    catch { return ask(t('This copy has no music.','Esta copia no trae la música.')) }
     try {
-      key = await derive(word.trim(), bytes.subarray(0,16))
-      songs = JSON.parse(new TextDecoder().decode(await unseal(key, bytes.subarray(16))))
-    } catch { return ask(t('That is not the word.','Esa no es la palabra.')) }
+      if (!crypto.subtle) throw Error('insecure')
+      const answer = await steward({ word: given.trim() })
+      word = given.trim()
+      await admit(answer)
+    } catch (e) {
+      word = null
+      return ask(e.message === 'word' ? t('That is not the word.','Esa no es la palabra.') : t('This copy has no music.','Esta copia no trae la música.'))
+    }
     open()
   }
   function open() {
@@ -225,6 +280,8 @@ export function createMusic(t) {
         <div><h2 id="songs-title">${t('Music of the realm','Música del reino')}</h2>
         <p>Jan Valta &amp; Adam Sporka</p></div>
       </div>
+      ${word ? `<label class="song-rule"><input id="songOn" type="checkbox" ${rule.on ? 'checked' : ''}>
+        ${t('Music for readers in Costa Rica','Música para lectores en Costa Rica')}</label><p id="songRule" role="status"></p>` : ''}
       <div id="songList" role="group" aria-label="${label}"></div>
       <div class="song-transport">
         <button id="songBack" aria-label="${t('Previous track','Pista anterior')}">${icon('back')}</button>
@@ -246,9 +303,29 @@ export function createMusic(t) {
       row.children[2].textContent = 'KCD '+song.game
       row.onclick = ()=>play(index)
       get('songList').append(row)
+      if (word) {
+        const at = all.indexOf(song), order = songs.map(s => all.indexOf(s))
+        const move = by => { order.splice(index, 1); order.splice(index + by, 0, at); keep({ order }) }
+        const tools = document.createElement('div')
+        tools.className = 'song-admin'
+        tools.innerHTML = `<label><input type="checkbox" ${rule.off.includes(at) ? '' : 'checked'}>${t('Plays','Suena')}</label>
+          <button ${index ? '' : 'disabled'} aria-label="${t('Earlier','Antes')}">↑</button>
+          <button ${index < songs.length - 1 ? '' : 'disabled'} aria-label="${t('Later','Después')}">↓</button>`
+        const [check, up, down] = tools.querySelectorAll('input, button')
+        check.onchange = () => keep({ off: check.checked ? rule.off.filter(i => i !== at) : [...rule.off, at] })
+        up.onclick = () => move(-1)
+        down.onclick = () => move(1)
+        get('songList').append(tools)
+      }
     }
+    if (word) get('songOn').onchange = e => keep({ on: e.target.checked })
     get('closeSongs').onclick = ()=>menu.close()
-    get('songPlay').onclick = ()=>audio.paused ? play() : audio.pause()
+    get('songPlay').onclick = ()=>{
+      // A reader who pauses the music is not greeted by it on the next visit.
+      hushed = !audio.paused
+      remember()
+      return hushed ? audio.pause() : play()
+    }
     get('songBack').onclick = ()=>play(current-1)
     get('songNext').onclick = ()=>play(current+1)
     get('songPosition').oninput = e=>{ if (Number.isFinite(audio.duration)) audio.currentTime=e.target.valueAsNumber }
@@ -256,7 +333,7 @@ export function createMusic(t) {
       volume = get('songVolume').valueAsNumber
       distance = get('songDistance').valueAsNumber
       blend()
-      try {localStorage.setItem('codexMusic',JSON.stringify({volume,distance}))} catch {}
+      remember()
     }
     if (!menu.open) menu.showModal()
     if (!audio.src) play()
@@ -271,17 +348,27 @@ export function createMusic(t) {
     const r = menu.getBoundingClientRect()
     if (event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) menu.close()
   })
-  // The sealed songbook has no button: an o of the author's name opens it.
-  if (sealed) document.addEventListener('click', e=>{
-    if (!document.documentElement.hasAttribute('data-design') && onO(e)) open()
-  })
+  // Outside Costa Rica, or while the owner keeps it off, the sealed songbook has no button.
+  // An o of the author's name always asks for the owner's word.
+  if (sealed) {
+    document.addEventListener('click', e=>{
+      if (document.documentElement.hasAttribute('data-design') || !onO(e)) return
+      if (word) open()
+      else ask()
+    })
+    if (crypto.subtle) steward().then(admit).then(heard => {
+      if (heard && songs && !document.getElementById('music')) document.getElementById('sound')?.insertAdjacentHTML('afterend', musicButton())
+      if (heard) greet()
+    }).catch(() => {})
+  }
   return {
     open,
     get active() {return menu.open},
-    button() {
-      if (sealed) return ''
-      const title = t('Music','Música')
-      return `<button id="music" aria-haspopup="dialog" aria-label="${title}" class="${audio.paused?'':'playing'}">${icon('notes')}<span>${title}</span></button>`
-    },
+    button: musicButton,
+  }
+  function musicButton() {
+    if (!songs && sealed) return ''
+    const title = t('Music','Música')
+    return `<button id="music" aria-haspopup="dialog" aria-label="${title}" class="${audio.paused?'':'playing'}">${icon('notes')}<span>${title}</span></button>`
   }
 }
