@@ -37,7 +37,8 @@ function rustle() {
 }
 const indexLabel = () => t('Contents', 'Índice')
 const soundLabel = () => t('Sound', 'Sonido')
-let sound = false
+// The pages rustle, and the music plays, unless the reader silences them.
+let sound = !music?.hushed
 const soundIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M11 4 5.7 9H2.5v6h3.2l5.3 5Z"/>
   <path class="muted" d="m16 10 5 5m0-5-5 5"/>
@@ -263,6 +264,7 @@ tools.addEventListener('click', (e) => {
     sound = !sound
     if (sound) rustle()
     else audio.pause()
+    music?.quiet(!sound)
     button.setAttribute('aria-pressed', String(sound))
   }
 })

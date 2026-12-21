@@ -52,6 +52,9 @@ async function steward(body) {
   return response.json()
 }
 const unseal = (key, bytes) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, key, bytes.subarray(12))
+// A twentieth of a second of silence. iOS lets an element play only inside a touch, so it plays
+// this there while the song it waits for is fetched and opened, and may then play that song.
+const silence = 'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA' + 'gICA'.repeat(133)
 async function sealedFile(name) {
   const response = await fetch(new URL('../sealed/' + name, document.baseURI))
   if (!response.ok) throw Error(response.status)
@@ -102,12 +105,13 @@ export function createMusic(t) {
   menu.addEventListener('pointerdown',event=>event.stopPropagation())
   const get = id=>menu.querySelector('#'+id)
   // all: every sealed song; songs: those this reader hears, in the owner's order.
-  let all, songs, mix, word, rule, current = 0, volume = 35, distance = 74, failed = false
+  let all, songs, mix, word, rule, current = 0, volume = 100, distance = 74, failed = false, hushed = false
   try {
     const prefs = JSON.parse(localStorage.getItem('codexMusic'))
     if (prefs) {
       if (Number.isFinite(prefs.volume)) volume = prefs.volume
       if (Number.isFinite(prefs.distance)) distance = prefs.distance
+      hushed = prefs.hushed === true
     }
   } catch {}
   const icons = {
@@ -142,6 +146,22 @@ export function createMusic(t) {
     get('songNow').textContent = failed ? t('Playback failed. Try again.','No se pudo reproducir. Volvé a intentarlo.') : songs[current].title
     progress()
   }
+  const remember = () => { try {localStorage.setItem('codexMusic',JSON.stringify({volume,distance,hushed}))} catch {} }
+  // Readers who may hear the songbook hear it from their first touch or key: browsers allow sound
+  // no sooner. The first song is opened beforehand, so that touch can start it at once, as iOS asks.
+  // Readers see nothing of the songbook; the Sound button silences the music with the pages.
+  function greet() {
+    if (!songs || word) return
+    openSong(songs[0]).catch(()=>{})
+    const start = (e) => {
+      if (hushed || word || !audio.paused || e.target.closest?.('#sound, #songbook')) return
+      hear()
+      mix?.resume()
+      play()
+    }
+    addEventListener('pointerdown', start, true)
+    addEventListener('keydown', start, true)
+  }
   function blend() {
     if (mix) mix.mix(volume/100,distance/100)
     else audio.volume = volume/100
@@ -159,10 +179,10 @@ export function createMusic(t) {
       const song = songs[current]
       if (!song.url && song.key) {
         const chosen = current
+        audio.src = silence
+        audio.play().catch(()=>{})
         update()
-        try {
-          song.url = URL.createObjectURL(new Blob([await unseal(song.key, await sealedFile(song.sealed))], {type:'audio/mpeg'}))
-        } catch { failed = true; return update() }
+        try { await openSong(song) } catch { failed = true; return update() }
         if (chosen !== current) return
       }
       // The Windows WebKit media backend can read MP3 files but not blobs.
@@ -183,7 +203,10 @@ export function createMusic(t) {
     } catch (e) { if (e.name!=='AbortError') failed = true }
     update()
   }
-  audio.onended = ()=>play(current+1)
+  audio.onended = ()=>{ if (audio.src !== silence) play(current+1) }
+  const openSong = async song => {
+    song.url ||= URL.createObjectURL(new Blob([await unseal(song.key, await sealedFile(song.sealed))], {type:'audio/mpeg'}))
+  }
   audio.onplay = audio.onpause = update
   audio.ontimeupdate = audio.ondurationchange = progress
   audio.onerror = ()=>{failed=true;update()}
@@ -235,7 +258,7 @@ export function createMusic(t) {
     // Still inside the tap or key that gave the word, so the songbook may start playing once it opens.
     hear()
     mix?.resume()
-    audio.play().catch(()=>{})
+    if (!audio.src) { audio.src = silence; audio.play().catch(()=>{}) }
     try {
       if (!crypto.subtle) throw Error('insecure')
       const answer = await steward({ word: given.trim() })
@@ -309,7 +332,7 @@ export function createMusic(t) {
       volume = get('songVolume').valueAsNumber
       distance = get('songDistance').valueAsNumber
       blend()
-      try {localStorage.setItem('codexMusic',JSON.stringify({volume,distance}))} catch {}
+      remember()
     }
     if (!menu.open) menu.showModal()
     if (!audio.src) play()
@@ -332,17 +355,23 @@ export function createMusic(t) {
       if (word) open()
       else ask()
     })
-    if (crypto.subtle) steward().then(admit).then(heard => {
-      if (heard && songs && !document.getElementById('music')) document.getElementById('sound')?.insertAdjacentHTML('afterend', musicButton())
-    }).catch(() => {})
+    if (crypto.subtle) steward().then(admit).then(heard => heard && greet()).catch(() => {})
   }
   return {
     open,
     get active() {return menu.open},
+    get hushed() {return hushed},
+    // The reader's Sound button: off silences the music too, and is remembered.
+    quiet(off) {
+      hushed = off
+      remember()
+      if (off) audio.pause()
+      else if (songs && audio.src) play()
+    },
     button: musicButton,
   }
   function musicButton() {
-    if (!songs && sealed) return ''
+    if (sealed) return ''
     const title = t('Music','Música')
     return `<button id="music" aria-haspopup="dialog" aria-label="${title}" class="${audio.paused?'':'playing'}">${icon('notes')}<span>${title}</span></button>`
   }
