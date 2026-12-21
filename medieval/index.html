@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" /><base href="/medieval/b-d5ccafa9a5/" />
+    <meta charset="utf-8" /><base href="/medieval/b-c678ac70d2/" />
     <!-- jose-zumbado.com serves the book at /medieval and drops trailing slashes. Restore the slash so relative URLs and #links resolve inside /medieval/. The published copy names its build folder in <base> (tools/publish.cjs). -->
     <script>if (location.pathname === '/medieval') history.replaceState(null, '', '/medieval/' + location.search + location.hash)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -2110,21 +2110,43 @@ a.addition { color: var(--rubric); text-decoration: underline; text-underline-of
   color: var(--rubric);
 }
 .honours .year span { font: italic 3.28cqw/1 var(--body); }
-.honours p { text-align: left; text-wrap: pretty; }
-.honours strong { white-space: nowrap; }
-.honours time, .honours strong { color: var(--rubric); font-weight: 400; }
-.honours p time { font: 400 4.1cqw/1 var(--display); }
-.honours b { color: var(--blue); font-weight: 400; }
-.honours .hackathon { top: 46.2%; left: 3.8%; width: 92.6%; font-size: 3.54cqw; }
+.honours section { left: 4%; width: 93%; }
+.honours .hackathon { top: 10.2%; }
+.honours .contest { top: 50%; }
+.honours h3 {
+  white-space: nowrap;
+  font: 400 4.52cqw/1 var(--display);
+}
+.honours h3 span {
+  font: 400 7cqw/1 var(--body);
+  vertical-align: -.25cqw;
+  color: var(--rubric);
+}
+.honours .contest h3 { font-size: 5.05cqw; }
+.honours h3 i { font: 400 4cqw/1 var(--body); }
+.honours p { position: absolute; font-size: 3.48cqw; line-height: 1.12; }
+.honours .hackathon p { top: 8.15cqw; width: 31.2cqw; transform: rotate(-1deg); }
+.honours .contest p { top: 10cqw; width: 29.8cqw; transform: rotate(-2deg); }
+.honours strong {
+  white-space: nowrap;
+  font: 400 3.98cqw/1.55 var(--body);
+  color: var(--rubric);
+}
+.honours section time {
+  position: absolute;
+  top: 2.7cqw;
+  right: 4%;
+  font: italic 3.4cqw/1 var(--body);
+  color: var(--blue);
+}
 .honours .standard {
-  left: 48%; top: 62.2%; width: 35.6%;
+  position: absolute;
+  left: 37.6cqw; top: 10.85cqw; width: 36.3cqw;
   color: #532519;
   text-align: center;
-  font: 400 3.28cqw/1.1 var(--display);
+  font: 400 3.54cqw/1.1 var(--display);
   transform: rotate(-1deg);
 }
-.honours .manicule { left: 14.5%; top: 59.9%; width: 15%; transform: scaleX(-1) rotate(-17deg); }
-.honours .contest { left: 4.3%; top: 68%; width: 32.7%; transform: rotate(-2deg); }
 #book[data-reading='plain'] .chronicle h2 { font-size: 7.4cqw; }
 @media (max-width:930px) {
   .leaf.languages .ink { min-height: 143cqw; }
