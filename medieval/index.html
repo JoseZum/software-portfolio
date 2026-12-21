@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" /><base href="/medieval/b-91f7df2eaa/" />
+    <meta charset="utf-8" /><base href="/medieval/b-c6a87dd37f/" />
     <!-- jose-zumbado.com serves the book at /medieval and drops trailing slashes. Restore the slash so relative URLs and #links resolve inside /medieval/. The published copy names its build folder in <base> (tools/publish.cjs). -->
     <script>if (location.pathname === '/medieval') history.replaceState(null, '', '/medieval/' + location.search + location.hash)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -651,8 +651,8 @@ h2 { font-size: 8.6cqw; }
   bottom: 3.9%;
   left: 50%;
   transform: translateX(-50%);
-  font: 400 3cqw/1 var(--body);
-  color: #75401b;
+  font: 400 4.6cqw/1 var(--body);
+  color: var(--rubric);
   display: flex;
   align-items: center;
   gap: 1.4cqw;
@@ -1290,7 +1290,7 @@ html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; 
     min-height: 125cqw;
   }
   .number {
-    font-size: 3.3cqw;
+    font-size: 4.8cqw;
     bottom: 4cqw;
   }
   .bookmark {
@@ -2221,6 +2221,7 @@ a.addition { color: var(--rubric); text-decoration: underline; text-underline-of
 #songNow { display: block; font-weight:normal; }
 #songClock { font: 14px Garamond,Georgia,serif; }
 #songbook input { width:100%; margin:0; cursor:pointer; accent-color:#89250e; min-height: 28px; }
+#songWord { cursor:text; font:inherit; color:inherit; padding:2px 8px; background:#fbefd28c; border:1px solid #7e421a85; }
 #songbook label { display:grid; grid-template-columns: 30% 1fr; align-items:center; font-size:16px; margin-top:6px; }
 .song-caption { display:flex; justify-content:space-between; margin-left:30%; font:italic 14px Fell,serif; }
 @media(max-width:440px) {

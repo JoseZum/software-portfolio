@@ -7,6 +7,7 @@ export const phoneCuts = {
   bruges:[596,79], troyes:[692,81], wear:[720,72,24], patina:[896,67,25],
   scribe:[344,80], sprig:[208,76], flourish:[278,79], piper:[160,76], hare:[310,79],
   'coast-tee':[1032,78], 'coast-ufc':[1032,78],
+  itinerary:[1032,82,58],
   'map-elephant':[263,81], 'map-lionfish':[183,81], 'map-serpent':[206,81], 'map-lanterna':[110,81],
   'chart-arcade':[144,81], 'chart-citadel':[176,81], 'chart-dome':[199,81],
   'chart-great':[196,81], 'chart-keep':[198,81], 'chart-mount':[178,81],

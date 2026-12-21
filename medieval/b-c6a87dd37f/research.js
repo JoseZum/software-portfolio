@@ -308,10 +308,14 @@ export function installNotes(spread,t) {
       dialog.toggleAttribute('data-detail',!!trigger.closest('.case'))
       viewer(dialog,Number(trigger.dataset.star||0),t)
     } else {
-      const [title,content,source]=commentary(key,t)
-      dialog.innerHTML=`<form method="dialog"><button>${t('Close','Cerrar')} ×</button></form>
-        <h2 id="notes-title">${title}</h2>${content}
-        <a target="_blank" rel="noopener noreferrer" href="https://github.com/JoseZum/ExoMamba/blob/main/${source}">${t('View source','Consultar fuente')} ↗</a>`
+      dialog.innerHTML=`<form method="dialog"><button>${t('Close','Cerrar')} ×</button></form>`
+      if (key==='author') {
+        dialog.append(trigger.nextElementSibling.content.cloneNode(true))
+      } else {
+        const [title,content,source]=commentary(key,t)
+        dialog.insertAdjacentHTML('beforeend',`<h2 id="notes-title">${title}</h2>${content}
+          <a target="_blank" rel="noopener noreferrer" href="https://github.com/JoseZum/ExoMamba/blob/main/${source}">${t('View source','Consultar fuente')} ↗</a>`)
+      }
     }
     dialog.showModal()
     dialog.scrollTop=0

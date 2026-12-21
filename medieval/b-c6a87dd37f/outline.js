@@ -138,7 +138,7 @@ export function openingHTML(openings, index, key, t, chapters) {
       <div class="ink">
         ${ornament}
         ${content}
-        <span class="number" aria-hidden="true">${roman(n).toLowerCase()}</span>
+        <span class="number" aria-hidden="true">${n}</span>
       </div>
       <div class="grain"></div>
     </section>`
