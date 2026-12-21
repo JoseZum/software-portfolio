@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="440" height="660" viewBox="0 0 440 660">
+  <defs>
+    <g id="gold">
+      <path fill="#cd9552" d="M-6-6 0-2 6-6 2 0 6 6 0 2-6 6-2 0Z"/>
+      <path fill="#f1c788" d="M0-10 1.4-1.5 8 0 1.4 1.3 0 10-1.4 1.4-8 0-1.4-1.5Z"/>
+      <path fill="#fffbe1" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z"/>
+    </g>
+    <path id="ice" fill="#fff7d8" d="M0-5 1-1 4 0 1 1 0 5-1 1-4 0-1-1Z"/>
+    <g id="dust" stroke="#bacde5" stroke-linecap="round">
+      <path stroke-width="1.2" d="M0 0h.1m9 5h.1m23 14h.1m95 17h.1m-74 4h.1m7 39h.1m44-67h.1m-9 51h.1m-55 29h.1m8 16h.1m84-41h.1"/>
+      <path stroke-width="1.8" stroke="#f9e3ba" d="M49 13h.1M12 78h.1M83 54h.1M125 92h.1"/>
+    </g>
+  </defs>
+  <g opacity=".58">
+    <use xlink:href="#dust" x="18" y="14"/><use xlink:href="#dust" x="177" y="63"/><use xlink:href="#dust" x="294" y="6"/>
+    <use xlink:href="#dust" transform="translate(137 244) rotate(173)"/><use xlink:href="#dust" x="135" y="165"/><use xlink:href="#dust" x="300" y="125"/>
+    <use xlink:href="#dust" x="12" y="274"/><use xlink:href="#dust" x="160" y="300"/><use xlink:href="#dust" transform="translate(425 366) rotate(181)"/>
+    <use xlink:href="#dust" x="25" y="413"/><use xlink:href="#dust" transform="translate(298 527) rotate(187)"/><use xlink:href="#dust" x="287" y="397"/>
+    <use xlink:href="#dust" transform="translate(162 643) rotate(174)"/><use xlink:href="#dust" x="160" y="542"/><use xlink:href="#dust" x="297" y="521"/>
+  </g>
+  <use xlink:href="#gold" transform="translate(155 59) scale(.8)"/>
+  <use xlink:href="#gold" transform="translate(362 156) scale(.5)"/>
+  <use xlink:href="#gold" transform="translate(79 233) scale(.65)"/>
+  <use xlink:href="#gold" transform="translate(251 326)"/>
+  <use xlink:href="#gold" transform="translate(26 409) scale(.46)"/>
+  <use xlink:href="#gold" transform="translate(367 481) scale(.78)"/>
+  <use xlink:href="#gold" transform="translate(126 558) scale(.86)"/>
+  <use xlink:href="#gold" transform="translate(258 599) scale(.5)"/>
+  <g opacity=".88">
+    <use xlink:href="#ice" x="23" y="101"/><use xlink:href="#ice" x="223" y="152"/>
+    <use xlink:href="#ice" x="300" y="39"/><use xlink:href="#ice" x="387" y="61"/>
+    <use xlink:href="#ice" x="144" y="195"/><use xlink:href="#ice" x="414" y="230"/>
+    <use xlink:href="#ice" x="323" y="268"/><use xlink:href="#ice" x="102" y="358"/>
+    <use xlink:href="#ice" x="210" y="439"/><use xlink:href="#ice" x="252" y="492"/>
+    <use xlink:href="#ice" x="53" y="504"/><use xlink:href="#ice" x="409" y="560"/>
+    <use xlink:href="#ice" x="159" y="617"/><use xlink:href="#ice" x="343" y="641"/>
+  </g>
+</svg>

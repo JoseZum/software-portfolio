@@ -56,7 +56,7 @@ test('The two paper figures move separately. An early press opens the correct ed
   })
   expect(animation[0]).toBe(1)
   expect(animation[1]).toBeGreaterThan(3000)
-  await expect(cover(page)).toBeHidden({timeout:15000})
+  await expect(cover(page)).toBeHidden({timeout:22000})
   await expect(page.locator('#book')).toHaveAttribute('data-opening','index')
   await expect(page.locator('#spread h1')).toHaveText('José Fabián Zumbado Ruiz')
   await expect(page.locator('html')).toHaveAttribute('lang','es')

@@ -26,10 +26,14 @@
           const cut = (name, priority, folder = 'art/') => {
             const img = new Image()
             img.fetchPriority = priority
-            img.src = folder + 'hours-' + name + '.webp'
+            img.src = folder + 'hours-' + name + (name.endsWith('.svg') ? '' : '.webp')
             return img.decode().then(() => img, () => null)
           }
-          root.sky = Promise.all(cuts.map(name => cut(name, 'high')))
+          // Missing points of light should not hide the whole city.
+          root.sky = Promise.all([
+            Promise.all(cuts.map(name => cut(name, 'high'))),
+            cut('firmament.svg', 'high'), cut('windows.svg', 'high')
+          ]).then(([paper]) => paper)
           const small = matchMedia('(pointer: coarse) and (max-width: 930px)').matches
           root.binding = Promise.all([
             small ? cut('board','auto','art/phone/').then(img => img || cut('board','auto')) : cut('board','auto'),
@@ -98,6 +102,8 @@
   <body>
     <div id="front-cover" hidden>
       <button id="open-book" type="button">
+        <span class="hours-horizon" aria-hidden="true"></span>
+        <span class="hours-night" aria-hidden="true"></span>
         <span class="hours-threads" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
         <span class="hours-seat">
           <span class="hours-pile" aria-hidden="true"><canvas class="recto-proof"></canvas></span>
@@ -127,14 +133,14 @@
                   </span>
                 </span>
                 <span class="hours-sky">
-                  <span class="hours-stars"></span>
+                  <span class="hours-stars"><span></span></span>
                   <span class="hour-charm"></span><span class="hour-charm"></span><span class="hour-charm"></span>
                   <span class="hours-moon"></span>
                   <span class="hours-sun"><span></span></span>
                   <span class="hours-cloud west"></span><span class="hours-cloud east"></span>
                   <span class="hours-city"></span>
                 </span>
-                <span class="hours-wheel"></span>
+                <span class="hours-drum"><span class="hours-wheel"></span></span>
               </span>
               <span class="hours-clasp top" aria-hidden="true"></span>
               <span class="hours-clasp bottom" aria-hidden="true"></span>
@@ -193,7 +199,9 @@
             front.querySelector('button').click()
           down = null
         })
-        front.dawn = root.sky.then(async cuts => {
+        // Let the gold stars fall first. The inline engraving takes over on a slow connection.
+        const entrance = front.querySelector('.hours-seat').getAnimations().map(a => a.finished)
+        front.nightfall = Promise.all([root.sky, Promise.allSettled(entrance)]).then(async ([cuts]) => {
           if (!root.dataset.bound) return
           if (cuts.some(img => !img)) root.dataset.signet = ''
           root.dataset.bound = 'dawn'

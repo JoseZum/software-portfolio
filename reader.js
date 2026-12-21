@@ -274,10 +274,10 @@ await openHash()
 book.querySelector('.fallback').remove()
 const cover = bindCover(book, prepareEdition)
 const guide = readingGuide(t, arrow)
-// Fetch and decode during the sunrise. Driver startup and shader compilation
+// Fetch and decode during sunset. Driver startup and shader compilation
 // can block for hundreds of milliseconds, so reserve the moving cutouts'
 // first act for the compositor before starting WebGL.
-if (cover) await cover.sunrise
+if (cover) await cover.nightfall
 // The lit, three-dimensional book on wide screens; the flat codex remains everywhere else.
 try {
   const renderer = startBook({
