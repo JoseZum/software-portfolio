@@ -215,6 +215,13 @@ export function createMusic(t) {
         delete song.mp3
       }
       audio.src = song.url
+      // Keep only this song and the next one opened: an iPhone reloads a page that holds too much.
+      for (const [i, other] of songs.entries()) {
+        if (other.key && other.url && i !== current && i !== (current + 1) % songs.length) {
+          URL.revokeObjectURL(other.url)
+          delete other.url
+        }
+      }
     }
     blend()
     try {
