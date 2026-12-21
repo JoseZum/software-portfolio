@@ -1981,7 +1981,7 @@ a.addition { color: var(--rubric); text-decoration: underline; text-underline-of
 .tongues .japan { top: 80.4%; left: 3.8%; }
 .tongues .japan img { width: 23.7cqw; }
 .tongues .japan p { margin-top: 1.5cqw; }
-.honours h2 { font-size: 8.2cqw; }
+.honours h2 { font-size: 8.2cqw; top: .4%; }
 .honours .year {
   top: 3.8%; right: 15.7%;
   font: 400 4cqw/1 var(--hand);
@@ -1992,18 +1992,27 @@ a.addition { color: var(--rubric); text-decoration: underline; text-underline-of
 .honours .hackathon { top: 10.2%; }
 .honours .contest { top: 50%; }
 .honours h3 {
+  padding-top: .95cqw;
   white-space: nowrap;
   font: 400 4.52cqw/1 var(--display);
 }
+.honours h3 small {
+  position: absolute;
+  left: -.4cqw;
+  top: -.95cqw;
+  font: italic 2.54cqw/1 var(--body);
+  color: var(--rubric);
+}
+.honours .contest h3 small { left: .55cqw; }
 .honours h3 span {
-  font: 400 7cqw/1 var(--body);
+  font: 400 6.55cqw/1 var(--body);
   vertical-align: -.25cqw;
   color: var(--rubric);
 }
 .honours .contest h3 { font-size: 5.05cqw; }
 .honours h3 i { font: 400 4cqw/1 var(--body); }
 .honours p { position: absolute; font-size: 3.48cqw; line-height: 1.12; }
-.honours .hackathon p { top: 8.15cqw; width: 31.2cqw; transform: rotate(-1deg); }
+.honours .hackathon p { top: 8.64cqw; width: 31.2cqw; transform: rotate(-1deg); }
 .honours .contest p { top: 10cqw; width: 29.8cqw; transform: rotate(-2deg); }
 .honours strong {
   white-space: nowrap;
