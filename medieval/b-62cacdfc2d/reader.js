@@ -29,23 +29,25 @@ let current = -1
 let stopInstrument
 const music = createMusic(t)
 installNotes(spread,t)
-const audio = new Audio(asset('art/page-turn.mp3'))
-audio.volume = 0.35
+// The rustle plays through Web Audio: on an iPhone a second media element would stop the music.
+// Its context starts at the first gesture, the only moment a browser lets it sound.
+const rustleBytes = fetch(asset('art/page-turn.mp3')).then(r => r.arrayBuffer()).catch(() => null)
+let pageSound, rustleSample
 function rustle() {
-  audio.muted = false
-  audio.currentTime = 0
-  audio.play().catch(() => {})
+  if (!pageSound || !rustleSample) return
+  pageSound.resume()
+  const source = pageSound.createBufferSource(), level = pageSound.createGain()
+  source.buffer = rustleSample
+  level.gain.value = .35
+  source.connect(level).connect(pageSound.destination)
+  source.start()
 }
-// iOS lets an element play outside a touch only once a touch has played it, and a turn sounds a
-// moment after the gesture that asked for it. The first gesture plays the rustle muted to unlock it.
-let rustling = false
 onGesture(() => {
-  if (rustling) return
-  rustling = true
-  audio.muted = true
-  // A turn may already have asked for the rustle and unmuted it: then it plays on.
-  audio.play().then(() => { if (audio.muted) { audio.pause(); audio.currentTime = 0 } }, () => { rustling = false })
-    .finally(() => { audio.muted = false })
+  if (pageSound || typeof AudioContext === 'undefined') return
+  if (navigator.audioSession) navigator.audioSession.type = 'playback'
+  pageSound = new AudioContext()
+  pageSound.resume()
+  rustleBytes.then(bytes => bytes && pageSound.decodeAudioData(bytes)).then(sample => { rustleSample = sample }).catch(() => {})
 })
 const indexLabel = () => t('Contents', 'Índice')
 const soundLabel = () => t('Sound', 'Sonido')
@@ -275,7 +277,6 @@ tools.addEventListener('click', (e) => {
   } else if (button.id === 'sound') {
     sound = !sound
     if (sound) rustle()
-    else audio.pause()
     music?.quiet(!sound)
     button.setAttribute('aria-pressed', String(sound))
   }
