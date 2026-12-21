@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" /><base href="/medieval/b-d26c40140a/" />
+    <meta charset="utf-8" /><base href="/medieval/b-b0d3f424d2/" />
     <!-- jose-zumbado.com serves the book at /medieval and drops trailing slashes. Restore the slash so relative URLs and #links resolve inside /medieval/. The published copy names its build folder in <base> (tools/publish.cjs). -->
     <script>if (location.pathname === '/medieval') history.replaceState(null, '', '/medieval/' + location.search + location.hash)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -26,10 +26,14 @@
           const cut = (name, priority, folder = 'art/') => {
             const img = new Image()
             img.fetchPriority = priority
-            img.src = folder + 'hours-' + name + '.webp'
+            img.src = folder + 'hours-' + name + (name.endsWith('.svg') ? '' : '.webp')
             return img.decode().then(() => img, () => null)
           }
-          root.sky = Promise.all(cuts.map(name => cut(name, 'high')))
+          // Missing points of light should not hide the whole city.
+          root.sky = Promise.all([
+            Promise.all(cuts.map(name => cut(name, 'high'))),
+            cut('firmament.svg', 'high'), cut('windows.svg', 'high')
+          ]).then(([paper]) => paper)
           const small = matchMedia('(pointer: coarse) and (max-width: 930px)').matches
           root.binding = Promise.all([
             small ? cut('board','auto','art/phone/').then(img => img || cut('board','auto')) : cut('board','auto'),
@@ -2379,6 +2383,8 @@ html[data-lit] { background-image: none; }
 [data-bound]:not([data-lit],[data-flowing]) :is(.vellum,.grain) { display: none; }
 #front-cover { display: none; }
 [data-bound] #front-cover {
+  --evening: 4.4s;
+  --morning: 2.5s;
   --w: min(86vw, 64svh, 900px);
   --unit: calc(var(--w) / 100);
   --ease: cubic-bezier(.2,.72,.28,1);
@@ -2437,6 +2443,11 @@ html[data-lit] { background-image: none; }
   aspect-ratio: 1000 / 1260;
   transform-style: preserve-3d;
   transform: translateY(0) rotateX(0) rotateZ(0);
+  animation: hours-entrance .78s .46s backwards;
+}
+@keyframes hours-entrance {
+  from { opacity: 0; translate: 0 5%; }
+  to { opacity: 1; translate: 0 0; }
 }
 [data-bound=board] #open-book .hours-seat {
   transform: translateY(-3%) rotateX(var(--tip, 10deg)) rotateY(var(--lean, 0deg)) rotateZ(-3deg);
@@ -2607,7 +2618,7 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
   opacity: 0;
 }
 [data-bound=dawn] #hours-measure { opacity: 1; transition: opacity .48s 3.9s; }
-[data-bound=board] #hours-measure { transition: opacity .26s; }
+[data-morning] #hours-measure { opacity: 0; transition: opacity .35s; }
 #hours-measure i {
   display: block;
   position: relative;
@@ -2645,9 +2656,34 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
   #hours-measure i::before, #hours-measure i::after { transition: none; }
 }
 
-/* The four loose stars lift on their threads as the brass wheel finds its socket. */
-.hours-threads { inset: 0; }
-[data-bound=board] .hours-threads { opacity: 0; animation: hours-fade .85s both; }
+/* The black sheet covers the whole stage, including the margins of the dial. */
+.hours-horizon, .hours-night, .hours-threads { inset: 0; }
+.hours-horizon {
+  background: radial-gradient(ellipse closest-side at 50% 53%, #ffcd74 0, #a35529 56%, #572c21 77%, transparent 134%);
+  opacity: .58;
+  transition: opacity 1.45s;
+}
+[data-morning] .hours-horizon { opacity: 1; }
+[data-bound=board] .hours-horizon { opacity: 0; transition-duration: 1.1s; }
+.hours-night {
+  background: radial-gradient(ellipse closest-side, #163051, #080e1c 75%, #030409 138%);
+}
+.hours-night::before, .hours-night::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url(art/hours-firmament.svg) center / 510px 765px;
+  animation: hours-twinkle 3.2s ease-in-out alternate infinite;
+}
+.hours-night::after {
+  background-size: 324px 486px;
+  background-position: 38% 14%;
+  animation-duration: 2.45s;
+  animation-direction: alternate-reverse;
+}
+@keyframes hours-twinkle { from { opacity: .39; } to { opacity: 1; } }
+.hours-threads { transition: opacity .85s, translate 1.7s cubic-bezier(.6,0,.9,.5); }
+[data-morning] .hours-threads { opacity: 0; translate: 0 -40%; }
 .hours-threads span {
   --fall: 36%;
   top: -4%;
@@ -2655,24 +2691,38 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
   width: calc(var(--w) * .084);
   height: var(--fall);
   transform-origin: 50% 0;
-  background: url(art/hours-star.webp) center bottom / contain no-repeat;
-  animation: hours-threads 3.4s both, hours-sway 5.4s 3.4s ease-in-out infinite;
+  --fall-at: 0s;
+  --sway: 5.4s;
+  animation: hours-threads 2.9s var(--fall-at) both, hours-sway var(--sway) calc(var(--fall-at) + 2.9s) ease-in-out infinite;
 }
-.hours-threads span:nth-child(2) { --fall: 24%; left: 24%; width: calc(var(--w) * .049); animation-delay: -.11s,3.29s; animation-duration: 3.4s,3.8s; }
-.hours-threads span:nth-child(3) { --fall: 30%; left: 76%; width: calc(var(--w) * .08); animation-delay: -.05s,3.35s; animation-duration: 3.4s,4.5s; }
-.hours-threads span:nth-child(4) { --fall: 43%; left: 86%; width: calc(var(--w) * .055); animation-delay: .07s,3.47s; animation-duration: 3.4s,6.1s; }
+.hours-threads span:nth-child(2) { --fall: 24%; left: 24%; width: calc(var(--w) * .049); --fall-at: .23s; --sway: 3.8s; }
+.hours-threads span:nth-child(3) { --fall: 30%; left: 76%; width: calc(var(--w) * .08); --fall-at: .09s; --sway: 4.5s; }
+.hours-threads span:nth-child(4) { --fall: 43%; left: 86%; width: calc(var(--w) * .055); --fall-at: .36s; --sway: 6.1s; }
+/* Folded gold stars are part of the first response, even offline. */
+.hours-threads span::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  clip-path: polygon(50% 0,56% 36%,81% 19%,64% 44%,100% 50%,64% 56%,81% 81%,56% 64%,50% 100%,44% 64%,19% 81%,36% 56%,0 50%,36% 44%,19% 19%,44% 36%);
+  background: radial-gradient(circle,#fffadc 0 6%,transparent 21%),
+    repeating-conic-gradient(#af7035 0 22.5deg,#ffe2a5 22.5deg 45deg,#d39447 45deg 67.5deg,#ffcf7a 67.5deg 90deg);
+}
 .hours-threads span::before {
   content: '';
   position: absolute;
-  left: 49%; top: 0; bottom: 8%;
-  width: 2%;
+  left: 50%; top: 0; bottom: 4%;
+  width: 1px;
+  transform: translateX(-50%);
   background: linear-gradient(transparent, #c79547d9);
 }
 @media (max-aspect-ratio: 11/10) {
   .hours-threads { bottom: 34%; }
 }
 @keyframes hours-threads {
-  0% { transform: translateY(-28%) rotate(9deg); }
+  0% { transform: translateY(-103%) rotate(9deg); }
   25% { transform: translateY(5%) rotate(-4deg); }
   53% { transform: translateY(0) rotate(2deg); }
   80% { transform: rotate(-1.4deg); }
@@ -2716,9 +2766,9 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
 }
 .hours-orbits { opacity: .55; }
 @keyframes hours-orbit { to { transform: translateZ(0) rotate(1turn); } }
-.hours-wheel, .hours-sky, .hours-threads { transition: opacity .46s; }
-[data-bound=dusk] :is(.hours-wheel,.hours-sky,.hours-threads),
-[data-signet] :is(.hours-wheel,.hours-sky,.hours-threads) { opacity: 0; }
+.hours-drum { transition: opacity .46s; }
+.hours-sky { transition: opacity .65s .2s; }
+:is([data-bound=dusk],[data-signet]) :is(.hours-drum,.hours-sky,.hours-horizon,.hours-night) { opacity: 0; }
 html:not([data-bound=dusk],[data-signet]) #front-cover .hours-signet { opacity: 0; }
 html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: none; will-change: auto; }
 #chapter-rose {
@@ -2756,21 +2806,42 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
 }
 .hours-stars {
   inset: 0;
-  background: radial-gradient(ellipse 68% 49% at 41% 68%, #ffc354c2 1%, #dda45444 50%, transparent 99%);
-  animation: hours-appear 2.3s .47s both;
+  background: radial-gradient(ellipse 70% 59% at 38% 57%, #fff3c2 4%, #fda843eb 32%, #ce57377a 62%, transparent 96%);
+}
+.hours-stars span {
+  inset: 0;
+  background: url(art/hours-firmament.svg) center 19% / 77% auto,
+    radial-gradient(circle at 51% 27%, #5b799c 0, #152340 23%, #020510ed 51%, #010206 72%);
+}
+.hours-stars::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 72% 69% at 40% 44%, #fff6bb 1%, #ffcf68d9 38%, #f6d2a258 68%, transparent 99%);
+  opacity: 0;
+  transition: opacity 1.7s .3s;
+}
+[data-morning] .hours-stars::after { opacity: 1; }
+/* Keep turning the outer drum through the whole wait. Only the inner,
+   finite rotation marks the end of the sunset choreography. */
+.hours-drum {
+  inset: 0;
+  animation: hours-travel 24s linear infinite;
 }
 .hours-wheel {
   inset: 0;
   background: url(art/hours-wheel.webp) center / contain;
-  animation: hours-wheel 3.55s cubic-bezier(.18,.52,.18,1) both;
+  animation: hours-wheel var(--evening) cubic-bezier(.22,.42,.43,1) both;
 }
+[data-bound=board] .hours-drum { animation-play-state: paused; }
 .hour-charm {
   width: 8%; height: 45%;
   left: 14%; top: -10%;
   background: url(art/hours-star.webp) center bottom / contain no-repeat;
   transform-origin: center top;
   filter: var(--drop);
-  animation: hours-swing 3.4s .12s both, hours-rock 2.1s 3.52s ease-in-out infinite;
+  animation: hours-swing 2.75s 1.34s both, hours-rock 3s 4.09s ease-in-out infinite;
+  transition: opacity .8s, translate 1.32s ease-in;
 }
 .hour-charm::before {
   content: '';
@@ -2779,17 +2850,19 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   width: 3%;
   background: #e5b771;
 }
-.hour-charm:nth-of-type(3) { left: 49%; width: 9%; top: -28%; animation-delay: .25s,3.65s; }
-.hour-charm:nth-of-type(4) { left: 81%; width: 6%; animation-delay: -.1s,3.3s; }
+.hour-charm:nth-of-type(3) { left: 31%; width: 6%; top: -26%; animation-delay: 1.7s,4.45s; }
+.hour-charm:nth-of-type(4) { left: 77%; width: 7%; top: -17%; animation-delay: 1.53s,4.28s; }
+[data-morning] .hour-charm { opacity: 0; translate: 0 -64%; }
 .hours-sun {
-  width: 44%; left: 17%; top: 13%;
+  width: 44%; left: 28%; top: 13%;
   aspect-ratio: 332/342;
-  animation: hours-rise 2.94s both;
+  animation: hours-rise var(--evening) both;
 }
+[data-morning] .hours-sun { animation: hours-sunrise var(--morning) both; }
 .hours-sun span {
   inset: -23%;
   background: url(art/hours-rays.webp) center / contain no-repeat;
-  animation: hours-rays 3.57s var(--ease) both, hours-travel 46s 3.57s linear infinite;
+  animation: hours-travel 32s linear infinite;
 }
 .hours-sun::after {
   content: '';
@@ -2799,35 +2872,38 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   filter: var(--drop);
 }
 .hours-moon {
-  width: 20%;
-  left: 61%;
-  top: 16%;
+  width: 26%;
+  left: 40%;
+  top: 8%;
   aspect-ratio: 164/250;
-  background: url(art/hours-luna.webp) center / contain;
-  transform-origin: 50% -70%;
-  filter: var(--drop);
-  animation: hours-wane 2.92s both;
+  background: url(art/hours-luna.webp) center / contain no-repeat;
+  filter: drop-shadow(0 0 calc(1.6 * var(--unit)) #a4c6ec99);
+  animation: hours-wane var(--evening) both, hours-float 5.4s var(--evening) ease-in-out infinite;
+}
+[data-morning] .hours-moon {
+  animation-name: hours-moonset, hours-float;
+  animation-duration: 1.3s, 5.4s;
 }
 .hours-cloud {
   width: 42%;
   filter: var(--drop);
-  animation: hours-drift 3.18s both, hours-breeze 9s 3.18s ease-in-out infinite;
+  animation: hours-drift 3.7s both, hours-breeze 7s 3.7s ease-in-out infinite;
 }
 .hours-cloud.west {
-  left: -14%;
+  left: -15%;
   top: 32%;
   aspect-ratio: 332/194;
   background: url(art/hours-mist-0.webp) center / contain;
-  --in: 97%;
+  --in: 70%;
 }
 .hours-cloud.east {
-  right: -17%;
+  right: -15%;
   top: 36%;
   aspect-ratio: 332/179;
   background: url(art/hours-mist-1.webp) center / contain;
-  --in: -107%;
-  animation-delay: .12s,3.3s;
-  animation-duration: 3.18s,11s;
+  --in: -74%;
+  animation-delay: .18s,3.88s;
+  animation-duration: 3.7s,8.5s;
 }
 .hours-city {
   width: 107%;
@@ -2838,11 +2914,35 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   filter: var(--drop);
   animation: hours-town 2.56s var(--ease) both;
 }
-/* On a slow connection let the sky move quietly above the city. These use the
-   independent rotate/translate properties so the sunrise never restarts. */
-[data-bound=board] :is(.hour-charm,.hours-sun span,.hours-cloud,.hours-threads span) { animation-play-state: running, paused; }
+/* A second cold print of each cutting. Fade the print, never animate
+   a colour filter over the city on every frame. */
+.hours-city::before, .hours-city::after, .hours-cloud::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: inherit;
+}
+.hours-city::before, .hours-cloud::before {
+  filter: grayscale(1) sepia(1) hue-rotate(172deg) saturate(2.15) brightness(.52);
+}
+.hours-city::after {
+  background: url(art/hours-windows.svg) center / contain no-repeat;
+  --darken-delay: 1.68s;
+}
+.hours-night, .hours-stars span, .hours-city::before, .hours-city::after, .hours-cloud::before {
+  animation: hours-appear 1.75s var(--darken-delay,.66s) backwards;
+  transition: opacity 1.5s .12s ease-in-out;
+}
+[data-morning] :is(.hours-night,.hours-stars span),
+[data-morning] :is(.hours-city,.hours-cloud)::before, [data-morning] .hours-city::after {
+  opacity: 0;
+}
+[data-morning] .hours-city::after { transition-duration: .65s; }
+[data-morning] .hours-night::before, [data-morning] .hours-night::after,
+[data-bound=board] .hours-sun span { animation-play-state: paused; }
+[data-bound=board] :is(.hour-charm,.hours-cloud,.hours-threads span) { animation-play-state: running, paused; }
 [data-tooled] .hours-sun {
-  translate: 25% 31.5%;
+  translate: 0 31.5%;
   scale: 2.39;
   transition: translate .63s 1s var(--ease), scale .63s 1s var(--ease);
 }
@@ -2862,27 +2962,41 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   100% { transform: translate(0,0) scale(.511); opacity: 0; }
 }
 @keyframes hours-wheel { from { transform: rotate(-106deg); } }
-@keyframes hours-rays { from { transform: rotate(-45deg) scale(.6); opacity: .15; } }
 @keyframes hours-swing {
-  0% { transform: rotate(27deg) translateY(-26%); }
+  0% { transform: rotate(27deg) translateY(-100%); }
   30% { transform: rotate(-13deg); }
   57% { transform: rotate(7deg); }
   78% { transform: rotate(-3deg); }
   94% { transform: rotate(1deg); }
 }
 @keyframes hours-wane {
-  from { transform: translate(-122%,12%) rotate(26deg); }
-  63% { transform: translate(4%,-5%) rotate(-8deg); }
-  85% { transform: rotate(3deg); }
+  0%, 34% { opacity: 0; transform: translate(120%,150%) rotate(32deg); }
+  46% { opacity: 1; }
+  68% { transform: translate(8%,-4%) rotate(-6deg); }
+  85% { transform: translate(-1%,1%) rotate(2deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes hours-float { 50% { translate: 0 -5%; } }
+@keyframes hours-moonset {
+  from { opacity: 1; transform: none; }
+  43% { opacity: 1; transform: translate(-54%,20%) rotate(-15deg); }
+  to { opacity: 0; transform: translate(-120%,155%) rotate(-40deg); }
 }
 @keyframes hours-rise {
-  0%, 8% { transform: translate(-15%,115%) rotate(-38deg); }
-  74% { transform: translate(-1%,-5%) rotate(3deg); }
-  90% { transform: translateY(2%) rotate(-1deg); }
+  0%, 18% { transform: rotate(15deg); opacity: 1; }
+  31% { transform: translate(-34%,36%) rotate(-14deg); opacity: 1; }
+  44%, 100% { transform: translate(-91%,133%) rotate(-49deg); opacity: 0; }
+}
+@keyframes hours-sunrise {
+  0%, 29% { transform: translate(80%,132%) rotate(55deg); opacity: 0; }
+  47% { opacity: 1; }
+  75% { transform: translate(3%,-4%) rotate(-4deg); }
+  90% { transform: translate(-1%,1%) rotate(1deg); }
+  to { transform: none; opacity: 1; }
 }
 @keyframes hours-drift {
-  from { transform: translate(var(--in), 54%) rotate(-8deg); }
-  42% { transform: translate(calc(var(--in) * .45), -18%) rotate(4deg); }
+  from { transform: translate(calc(var(--in) * -.65), 19%) rotate(-8deg); }
+  43% { transform: translate(calc(var(--in) * .78), -12%) rotate(4deg); }
   to { transform: translate(0); }
 }
 @keyframes hours-town {
@@ -2890,12 +3004,17 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   57% { transform: translateY(0); }
   70% { transform: translateY(1.5%); }
 }
-[data-bound=dusk] .hours-sky *, [data-bound=dusk] .hours-wheel, [data-bound=dusk] .hours-threads * {
+[data-bound=dusk] :is(.hours-sky *,.hours-wheel,.hours-drum,.hours-night),
+[data-bound=dusk] .hours-city::after, [data-bound=dusk] :is(.hours-city,.hours-cloud)::before {
   animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {
-  .hours-threads { visibility: hidden; }
-  #front-cover::after, #front-cover *, .hours-hide::before { animation: none !important; transition: none !important; }
+  .hours-threads, .hours-moon, .hour-charm, .hours-night, .hours-stars span,
+  .hours-city::after, .hours-city::before, .hours-cloud::before { visibility: hidden; }
+  #front-cover::after, #front-cover *, #front-cover *::before, #front-cover *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* The marginal hand points along the first swipe. The whole sheet underneath it
@@ -3108,6 +3227,8 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   <body>
     <div id="front-cover" hidden>
       <button id="open-book" type="button">
+        <span class="hours-horizon" aria-hidden="true"></span>
+        <span class="hours-night" aria-hidden="true"></span>
         <span class="hours-threads" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
         <span class="hours-seat">
           <span class="hours-pile" aria-hidden="true"><canvas class="recto-proof"></canvas></span>
@@ -3137,14 +3258,14 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
                   </span>
                 </span>
                 <span class="hours-sky">
-                  <span class="hours-stars"></span>
+                  <span class="hours-stars"><span></span></span>
                   <span class="hour-charm"></span><span class="hour-charm"></span><span class="hour-charm"></span>
                   <span class="hours-moon"></span>
                   <span class="hours-sun"><span></span></span>
                   <span class="hours-cloud west"></span><span class="hours-cloud east"></span>
                   <span class="hours-city"></span>
                 </span>
-                <span class="hours-wheel"></span>
+                <span class="hours-drum"><span class="hours-wheel"></span></span>
               </span>
               <span class="hours-clasp top" aria-hidden="true"></span>
               <span class="hours-clasp bottom" aria-hidden="true"></span>
@@ -3203,7 +3324,9 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
             front.querySelector('button').click()
           down = null
         })
-        front.dawn = root.sky.then(async cuts => {
+        // Let the gold stars fall first. The inline engraving takes over on a slow connection.
+        const entrance = front.querySelector('.hours-seat').getAnimations().map(a => a.finished)
+        front.nightfall = Promise.all([root.sky, Promise.allSettled(entrance)]).then(async ([cuts]) => {
           if (!root.dataset.bound) return
           if (cuts.some(img => !img)) root.dataset.signet = ''
           root.dataset.bound = 'dawn'

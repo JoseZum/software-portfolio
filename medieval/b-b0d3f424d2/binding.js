@@ -10,8 +10,8 @@ export function bindCover(book, prepareEdition) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const controller = new AbortController()
   const { signal } = controller
-  const sunrise = Promise.race([
-    cover.dawn,
+  const nightfall = Promise.race([
+    cover.nightfall,
     new Promise(resolve => signal.addEventListener('abort', resolve, {once:true})),
   ])
   const measure = find('#hours-measure')
@@ -51,9 +51,13 @@ export function bindCover(book, prepareEdition) {
   }
   // The sky can stay in motion for as long as a connection needs. A clock
   // deadline cannot tell us whether the driver has rendered both leaves.
-  const ready = Promise.all([root.binding, cover.dawn, painted, edition]).then(async ([binding]) => {
+  const ready = Promise.all([root.binding, nightfall, painted, edition]).then(async ([binding]) => {
     if (signal.aborted) return
     advance(1)
+    cover.dataset.morning = ''
+    const sunrise = find('.hours-sun').getAnimations().filter(a => a.animationName === 'hours-sunrise')
+    await Promise.allSettled(sunrise.map(a => a.finished))
+    if (signal.aborted) return
     if (binding[0]) root.dataset.tooled = binding[0].src.includes('/phone/') ? 'small' : 'full'
     root.dataset.bound = 'board'
     const dock = find('.hours-clock').getAnimations().filter(a => a.animationName === 'hours-dock')
@@ -158,5 +162,5 @@ export function bindCover(book, prepareEdition) {
     cover.dataset.printed = count
     cover.dataset.total = total
   }
-  return { loaded, imprint, edition, signal, progress, sunrise }
+  return { loaded, imprint, edition, signal, progress, nightfall }
 }
