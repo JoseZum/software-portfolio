@@ -4,10 +4,11 @@
   "rewrites": [
     { "source": "/software", "destination": "/software/index.html" },
     { "source": "/ai", "destination": "/ai/index.html" },
-    { "source": "/medieval", "destination": "/medieval/index.html" }
+    { "source": "/", "destination": "/medieval/index.html" }
   ],
   "redirects": [
-    { "source": "/medieval/:build(b-[0-9a-f]+)", "destination": "/medieval", "permanent": false }
+    { "source": "/medieval", "destination": "/", "permanent": false },
+    { "source": "/medieval/:build(b-[0-9a-f]+)", "destination": "/", "permanent": false }
   ],
   "headers": [
     {
@@ -49,7 +50,7 @@
       ]
     },
     {
-      "source": "/medieval",
+      "source": "/",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache" }
       ]
