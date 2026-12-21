@@ -648,7 +648,11 @@ test('Armorial keeps the hand, insignia and custom shields together in an offlin
   const click = id=>page.locator('#'+id).click()
   await page.locator('#chapter').selectOption('armorial')
   const marks = f.locator('.bearing')
-  await expect(marks).toHaveCount(19)
+  await expect(marks).toHaveCount(29)
+  await expect(f.locator('.verso .bearing figcaption')).toHaveText([
+    'Python','TypeScript','C++','SQL','Node.js','Express.js','FastAPI','React','Next.js',
+    'PostgreSQL','MySQL','Oracle','MongoDB','Redis','Snowflake','Neo4j','Docker','Kubernetes','GitHub Actions'
+  ])
   await expect(f.locator('.recto .bearing figcaption')).toHaveText([
     'EC2','ECS Fargate','Lambda','S3','DynamoDB','RDS','Aurora','CloudFront','SageMaker','Bedrock'
   ])
@@ -718,7 +722,7 @@ test('Font files, word ranges and grouped lettering survive export',async({page}
   await f.locator('.bearing').first().click()
   if (info.project.name==='desktop') await f.locator('.bearing').nth(2).click({modifiers:['Control']})
   await click('fonts')
-  if (info.project.name==='phone') await page.locator('#textPieces label').filter({hasText:'PostgreSQL'}).click()
+  if (info.project.name==='phone') await page.locator('#textPieces label').filter({hasText:'C++'}).click()
   await expect(page.locator('#typeSummary')).toHaveText('2 text items')
   await clickFace('fraktur')
   async function clickFace(key) {

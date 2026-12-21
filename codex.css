@@ -2028,6 +2028,51 @@ a.addition { color: var(--rubric); text-decoration: underline; text-underline-of
   }
 }
 
+/* The smaller roll follows the manuscript's single hairline and red
+   initials. Keep each inscription on the same line as its shield in Studio. */
+.roll.small-arms {
+  inset: 7.8cqw 7.4cqw auto 7cqw;
+}
+.small-arms h2 { margin-bottom: 1.5cqw; }
+.armorial-line {
+  display: flex;
+  justify-content: space-around;
+  height: 19.35cqw;
+}
+.armorial-line:has(> :last-child:nth-child(3)) { margin-inline: 5.2cqw; }
+.armorial-line .bearing {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  color: #523d2d;
+}
+.armorial-line .bearing figcaption {
+  display: block;
+  height: 3.65cqw;
+  margin: 0 0 .96cqw;
+  white-space: nowrap;
+  font-size: calc(var(--letters) * var(--bearing-size) * .86);
+  line-height: 1.13;
+}
+.armorial-line figcaption::first-letter { color: #ac3929; }
+.armorial-line .bearing img {
+  width: calc(12.24cqw * var(--bearing-size));
+  height: calc(13.42cqw * var(--bearing-size));
+}
+.armorial-line:nth-child(odd) .bearing:nth-child(even) { top: -.25cqw; }
+.armorial-line:nth-child(3n) .bearing:first-child { top: .38cqw; }
+#book[data-reading='plain'] .armorial-line .bearing figcaption {
+  font-size: calc(var(--letters) * var(--bearing-size) * .74);
+}
+@media (max-width:930px) {
+  .roll.small-arms { inset: 13cqw 6cqw auto; }
+  .armorial-line { height: 21cqw; }
+  .armorial-line .bearing img {
+    width: calc(13.22cqw * var(--bearing-size));
+    height: calc(14.5cqw * var(--bearing-size));
+  }
+}
+
 /* The title, illuminated chart and route all fit on the recto. */
 .mappa {
   position: absolute;
