@@ -249,8 +249,8 @@ void face(sampler2D col, sampler2D hgt, sampler2D mat, sampler2D skin, sampler2D
   vec3 c = toGamma(textureGrad(skin, uv, dx, dy).rgb);
   c = mix(c, softLight(c, grain), .35);
   bare = toLinear(c);
-  // A light ground under opaque map pigment keeps the river and trees
-  // distinct under the lamp. The margins still show the unprimed skin.
+  // A light ground keeps the map and the service arms distinct under
+  // the lamp. The margins still show the unprimed skin.
   m = textureGrad(mat, uv, dx, dy).r;
   c = mix(c, vec3(.96,1.,1.035), primer * smoothstep(.31,.62,m));
   c *= toGamma(textureGrad(col, uv, dx * .62, dy * .62).rgb);
@@ -1139,12 +1139,12 @@ export function startBook(env) {
   // Leaves on the GPU ------------------------------------------------------------------------
   // Canvases to paint on, one set per size: the press and the open spread paint at different sizes.
   const scratches = new Map()
-  function newLeafTex({W, H, primed}, side) {
+  function newLeafTex({W, H, primer = 0}, side) {
     const hw = Math.ceil(W / 2), hh = Math.ceil(H / 2)
     // The ink lies on opaque white. Store its relief in the unused linear
     // alpha channel: one fewer full-size texture and mip chain for every leaf.
     initStage()
-    return { W, H, side, primer: primed ? .84 : 0, albedo: texture(W, H, gl.SRGB8_ALPHA8, levels(W, H)),
+    return { W, H, side, primer, albedo: texture(W, H, gl.SRGB8_ALPHA8, levels(W, H)),
       height: stageProg ? null : texture(W, H, gl.R8, levels(W, H)),
       mat: texture(hw, hh, gl.R8, levels(hw, hh)) }
   }
@@ -1186,7 +1186,7 @@ export function startBook(env) {
       return
     }
     // WebKit can copy the entire source canvas for every partial upload. The
-    // full edition has a single page size, so reuse one pair of staging buffers.
+    // standard sheets share one pair of staging buffers.
     const step = gathering ? src.height : STAGE_ROWS
     const key = src.width + 'x' + step
     let band = stages.get(key)
@@ -1254,6 +1254,10 @@ export function startBook(env) {
     (navigator.deviceMemory <= 4 ? 1216 : 1472)
   const texWidth = (close = false) => complete ? boundWidth : phone ? 1536 :
     clamp(Math.round((L.pw * Math.min(2, ratio()) * (close ? 4 : 2.65)) / 64) * 64, 1408, close ? 3072 : 2048)
+  // The author’s survey is the one miniature meant to be read under
+  // magnification. Press it once at this size, before the first turn.
+  const surveyWidth = phone ? (navigator.deviceMemory <= 2 ? 1280 : 1664) :
+    (navigator.deviceMemory <= 4 ? 2048 : 2560)
   function scratchFor(page) {
     const key = page.W + 'x' + page.H
     let scratch = scratches.get(key)
@@ -1291,6 +1295,14 @@ export function startBook(env) {
       if (!still() || lost) return freeLeafTex(tex), null
       upload(tex, rect, scratch)
       imprint(page, side, scratch)
+      // No following page uses the survey's larger transfer buffers.
+      if (page.W !== boundWidth) {
+        const key = page.W + 'x' + page.H
+        scratches.delete(key)
+        for (const surface of [scratch.albedo, scratch.height, scratch.mat]) surface.width = 0
+        for (const t of stages.get(key) || []) gl.deleteTexture(t)
+        stages.delete(key)
+      }
       await new Promise(requestAnimationFrame)
       return tex
     }
@@ -1365,7 +1377,7 @@ export function startBook(env) {
     return unveiled(() => {
       const leaves = [...spread.querySelectorAll(':scope > .leaf')]
       const controls = [...tools.querySelectorAll('.controls > *, .language button, #transcribe')]
-      return leaves.map((leaf) => collect(leaf, controlsIn(leaf, controls), W))
+      return leaves.map((leaf) => collect(leaf, controlsIn(leaf, controls), W, surveyWidth))
     })
   }
   // Layout is only final once its faces and pictures have arrived.
@@ -1442,7 +1454,7 @@ export function startBook(env) {
       const controls = [...pressBook.querySelectorAll('.controls > *, .language button, #transcribe')]
       const pages = []
       for (const leaf of leaves) {
-        pages.push(collect(leaf, controlsIn(leaf, controls), W))
+        pages.push(collect(leaf, controlsIn(leaf, controls), W, surveyWidth))
         await pause()
         if (!relevant()) return null
       }

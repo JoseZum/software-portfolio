@@ -26,6 +26,7 @@ async function build(list) {
   console.log('bytes:',total)
 }
 import('../assets.js').then(async ({ phoneCuts }) => {
-  await build(Object.entries(phoneCuts).map(([name,size]) => [name,...size]))
+  // itinerary.cjs prints both sizes from the same uncompressed source.
+  await build(Object.entries(phoneCuts).filter(([name])=>name!=='itinerary').map(([name,size]) => [name,...size]))
   await build(materials)
 }).catch(e=>{ console.error(e); process.exitCode=1 })

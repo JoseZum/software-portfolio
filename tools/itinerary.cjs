@@ -6,7 +6,7 @@ const sharp = require('sharp')
 const path = require('node:path')
 const art = path.resolve(__dirname, '../art')
 const source = name => path.join(__dirname, 'itinerary', name)
-const scale = 2
+const scale = 3
 const size = 1000 * scale
 const plate = createCanvas(size,size)
 const g = plate.getContext('2d')
@@ -143,6 +143,9 @@ const brooks=[
   'M244 606Q240 681 348 616T497 585L528 553'
 ]
 const tracks=[
+  'M143 248Q169 252 181 260M340 226Q364 233 379 213',
+  'M616 365Q641 365 653 368M831 366Q838 389 834 403',
+  'M475 691L517 684M465 770Q478 781 502 789',
   'M85 181Q203 154 214 206T305 238Q336 230 356 293L365 319',
   'M11 184C61 224 65 210 86 203L185 246',
   'M199 206C236 155 319 119 370 145Q409 166 404 199',
@@ -379,16 +382,53 @@ async function pennon(cx,top,w,mark) {
   await shield(left+23,top+32,mark,55)
 }
 async function shield(x,y,mark,width) {
-  const logo=await loadImage(source(mark+'.png'))
+  const logo=await loadImage(source(mark==='upside'?'upside-flame.svg':mark+'.png'))
   at(x,y,width/80,0,()=>{
     const outline='M-39-34Q-16-29 0-36Q13-30 39-34L35 6Q32 30 0 46Q-32 30-35 6Z'
     pen(outline,gradient(-30,-30,25,29,'#fff6bd','#936329','#c59245','#75441b'),'#302317',2.4)
     g.scale(.90,.9)
     pen(outline,gradient(-39,2,39,2,'#ba9a6b','#fffbde','#fff6d0','#dfc898'),'#513724',1.35)
-    const w=mark==='tee'?42:65,h=w*logo.height/logo.width
+    const w=mark==='tee'?42:mark==='upside'?34:65,h=w*logo.height/logo.width
     g.drawImage(logo,-w/2,-h/2-1,w,h)
     blob(0,32,2.2,2.2,'#734a20')
   })
+}
+
+// Temper the tile reds and the slate against the meadow already laid down.
+// Feather just the roads and garden plots at the fringe. Shadows belong to
+// the masonry in the town plan, never to the rectangular plate as a whole.
+async function settlement(svg,cx,gate,w) {
+  const h=w*220/320, x=cx-w/2, y=gate-h
+  const raw=await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+  const {width,height}=raw.info
+  const tile=raw.data, earth=[25,22,16]
+  for(let v=0,i=0;v<height;v++) for(let u=0;u<width;u++,i+=4) {
+    if(!tile[i+3])continue
+    const px=x+u*w/width, py=y+v*h/height
+    const light=(tile[i]+tile[i+1]*2+tile[i+2])*.25
+    const rim=curve(clamp(Math.min(u,v*1.9,width-u,height-v)/58))
+    const dry=wash(px,py,19)*15+wash(px+92,py,5)*9
+    for(let c=0;c<3;c++){
+      const pigment=mix(light,tile[i+c],.85)
+      tile[i+c]=clamp(pigment*.875+earth[c]+dry,255)
+    }
+    tile[i+3]*=(.94+.045*wash(px,py,35))*(.34+.66*rim)
+  }
+  const png=await sharp(tile,{raw:{width,height,channels:4}}).png().toBuffer()
+  g.drawImage(await loadImage(png),x,y,w,h)
+}
+
+// Share trees and small hedges between the estates and the adjacent fields.
+// Break the edge of the enclosing wall without hiding the entries or spires.
+function gardens() {
+  for(const [x,y,count,angle] of [[161,262,6,.4],[302,188,5,.55],[269,290,4,-.28],
+    [644,375,5,.37],[780,415,6,-.57],[698,416,3,.11],[804,345,4,-.39],
+    [239,732,4,.96],[372,777,6,-.45],[428,738,6,-.55],[289,639,5,-.14],[453,700,3,.3]]){
+    for(let j=0;j<count;j++){
+      const d=j*between(5.4,8.2)
+      tree(x+d*Math.cos(angle),y+d*Math.sin(angle)+between(-5,5),between(.29,.51),false)
+    }
+  }
 }
 
 // Slight plate registration errors, irregular edges and translucent pigments.
@@ -397,13 +437,13 @@ function print() {
   const source=g.getImageData(0,0,size,size).data
   const out=Buffer.alloc(source.length)
   for(let y=0,i=0;y<size;y++) for(let x=0;x<size;x++,i+=4) {
-    const dx=wash(x,y,12)*2.7+wash(x,y,5)*1.95+wash(x,y,43)*3
-    const dy=wash(y+80,x,11)*2.4+wash(y,x,5)*1.8+wash(y,x,36)*2
-    const shift = Math.min(1,Math.min(x,y,size-x,size-y)/80)
-    const j=(Math.round(clamp(y+dy*shift,size-1))*size+Math.round(clamp(x+dx*shift,size-1)))*4
-    const grain=wash(x,y,5)*14+wash(x,y,21)*12+wash(x,y,76)*20+rand()*14-7
+    // A little drift in the broader strokes, less than one roof tile.
+    const dx=wash(x,y,19)*1.4+wash(x,y,7)*.66+wash(x,y,63)*2
+    const dy=wash(y+80,x,16)*1.3+wash(y,x,7)*.67+wash(y,x,57)*1.8
+    const j=(Math.round(clamp(y+dy,size-1))*size+Math.round(clamp(x+dx,size-1)))*4
+    const grain=wash(x,y,6)*15+wash(x,y,31)*12+wash(x,y,113)*21+rand()*12-6
     const light=(source[j]+2*source[j+1]+source[j+2])/4
-    const shadow=wash(x+121,y+444,158)*12+wash(x,y,42)*5
+    const shadow=wash(x+183,y+666,237)*12+wash(x,y,63)*5
     // Lift the brush at an uneven outer contour. Real transparency lets
     // the leaf's own stains and grain show through as the wash runs out.
     const u=x/scale,v=y/scale
@@ -438,23 +478,20 @@ async function build() {
   forest(pathMask())
   farms()
   const towns=require('./itinerary/towns.cjs')
-  for(const [id,x,y,w] of settlements) {
-    const h=w*220/320
-    const sprite=await loadImage(await sharp(Buffer.from(towns[id])).png().toBuffer())
-    g.save()
-    g.shadowColor='#37271960'
-    g.shadowBlur=5
-    g.shadowOffsetY=2
-    g.drawImage(sprite,x-w/2,y-h,w,h)
-    g.restore()
-  }
+  for(const [id,x,y,w] of settlements) await settlement(towns[id],x,y,w)
+  gardens()
   // Centre, top and width on the 1,000-unit sheet, matched by .itinerary li.
   await pennon(249,77,176,'tec')
   await pennon(691,203,326,'tee')
   await pennon(351,815,290,'upside')
-  await print().resize(1552).webp({quality:81,alphaQuality:62,effort:6,smartSubsample:true})
+  // Never resize from an already compressed print. Keep the ink lines crisp
+  // enough to see the lancets and the clock when magnified.
+  const master=print()
+  const { phoneCuts }=await import('../assets.js')
+  const [phoneWidth,quality,alphaQuality]=phoneCuts.itinerary
+  await master.clone().resize(2560).webp({quality:88,alphaQuality:72,effort:6,smartSubsample:true})
     .toFile(path.join(art,'itinerary.webp'))
-  await sharp(path.join(art,'itinerary.webp')).resize(1032).webp({quality:78,alphaQuality:58,effort:6,smartSubsample:true})
+  await master.clone().resize(phoneWidth).webp({quality,alphaQuality,effort:6,smartSubsample:true})
     .toFile(path.join(art,'phone/itinerary.webp'))
 }
 build().catch(error=>{console.error(error);process.exitCode=1})
