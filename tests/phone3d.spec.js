@@ -76,8 +76,8 @@ test('An early swipe waits for the cutouts, the leather and both painted pages',
 test('The very last miniature holds the sky and every printed opening turns offline', async ({page,context}) => {
   let release
   const held = new Promise(resolve => { release = resolve })
-  await page.route('**/art/phone/hare.webp', async route => { await held; await route.continue() })
-  const last = page.waitForRequest('**/art/phone/hare.webp')
+  await page.route('**/art/phone/exo-sphere.webp', async route => { await held; await route.continue() })
+  const last = page.waitForRequest('**/art/phone/exo-sphere.webp')
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(() => {
@@ -98,13 +98,13 @@ test('The very last miniature holds the sky and every printed opening turns offl
   } finally { release() }
   await page.waitForSelector('#front-cover[data-ready]')
   const count = await page.evaluate(() => window.printed)
-  // Eleven ordinary openings plus five project variants, two leaves each.
-  expect(count).toBe(32)
+  // Ten ordinary openings plus five project variants, two leaves each.
+  expect(count).toBe(30)
   await context.setOffline(true)
   await page.locator('#open-book').tap()
   await page.waitForSelector('#reading-guide[data-show]')
   const next = page.locator('[data-leaf="1"]')
-  for (let chapter=1; chapter<11; chapter++) {
+  for (let chapter=1; chapter<10; chapter++) {
     await next.tap()
     await next.tap()
     await still(page,chapter)

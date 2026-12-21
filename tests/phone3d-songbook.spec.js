@@ -72,24 +72,31 @@ test('The o of the author’s name asks for the word, and only the word opens th
   await expect(page.locator('#songList')).toBeVisible()
 })
 
-// A reader in Costa Rica is answered with the key: the first touch anywhere starts the music, at
-// once with the song already opened, as iOS asks. Readers see nothing of the songbook itself.
+// A reader in Costa Rica is answered with the key. The touch that opens the book usually comes
+// before the songbook, and still starts the music the moment it arrives; the next song is opened
+// while one plays. Readers see nothing of the songbook itself, and Sound silences it.
 test('A reader who may hear the songbook hears it from the first touch, and Sound silences it', async ({ page }) => {
   const k = randomBytes(32)
-  const songs = [{ title: 'Canción de prueba', game: 'I', sealed: '1.bin' }]
+  const songs = [{ title: 'Canción de prueba', game: 'I', sealed: '1.bin' }, { title: 'Otra', game: 'II', sealed: '2.bin' }]
   const wav = Buffer.from('UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=', 'base64')
+  const asked = []
   await page.route('**/sealed/score.bin', (route) => route.fulfill({ body: seal(k, Buffer.from(JSON.stringify(songs))) }))
-  await page.route(/sealed\/\d\.bin$/, (route) => route.fulfill({ body: seal(k, wav) }))
-  await page.route('**/api/music', (route) => route.fulfill({ json: { on: true, order: [], off: [], key: k.toString('hex') } }))
+  await page.route(/sealed\/\d\.bin$/, (route) => { asked.push(route.request().url().split('/').pop()); route.fulfill({ body: seal(k, wav) }) })
+  let answer
+  const answered = new Promise((resolve) => { answer = resolve })
+  await page.route('**/api/music', async (route) => { await answered; route.fulfill({ json: { on: true, order: [], off: [], key: k.toString('hex') } }) })
+  const spy = () => { window.played = []; const p = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () { window.played.push(this.src.slice(0, 5)); return p.call(this) } }
+  await page.addInitScript(spy)
   await page.goto('/#author')
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'), null, { timeout: 30000 })
   await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'true')
-  await page.evaluate(() => { window.played = []; const p = HTMLMediaElement.prototype.play
-    HTMLMediaElement.prototype.play = function () { window.played.push(this.src.slice(0, 5)); return p.call(this) } })
-  // Wait until the first song is opened, then tap: it must start within the tap itself.
-  await page.waitForTimeout(1500)
+  // The touch lands before the songbook has arrived.
   await page.touchscreen.tap(500, 300)
-  expect(await page.evaluate(() => window.played)).toContain('blob:')
+  expect(await page.evaluate(() => window.played)).toContain('data:')
+  answer()
+  await expect.poll(() => page.evaluate(() => window.played)).toContain('blob:')
+  await expect.poll(() => asked).toContain('2.bin')
   await expect(page.locator('#music')).toHaveCount(0)
   await expect(page.locator('#songbook')).not.toHaveAttribute('open')
   await page.locator('#sound').click()
@@ -97,10 +104,7 @@ test('A reader who may hear the songbook hears it from the first touch, and Soun
   await page.reload()
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'), null, { timeout: 30000 })
   await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false')
-  await page.evaluate(() => { window.played = []; const p = HTMLMediaElement.prototype.play
-    HTMLMediaElement.prototype.play = function () { window.played.push(this.src.slice(0, 5)); return p.call(this) } })
-  await page.waitForTimeout(1500)
   await page.touchscreen.tap(500, 300)
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(800)
   expect(await page.evaluate(() => window.played)).not.toContain('blob:')
 })

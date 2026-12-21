@@ -305,7 +305,7 @@ test('New chapters, independent copies, moves and contents survive both kinds of
   await expect(pages.last()).toContainText('An eclipse')
   await click('copyChapter')
   await name(page,'renameChapter','Another sky')
-  await expect(chapters).toHaveCount(7)
+  await expect(chapters).toHaveCount(6)
   await click('undoOrder')
   await expect(chapters.filter({hasText:'Night sky'})).toHaveCount(2)
   await click('redoOrder')
@@ -313,6 +313,8 @@ test('New chapters, independent copies, moves and contents survive both kinds of
   // A second page of contents needs an eighth chapter.
   await click('copyChapter')
   await name(page,'renameChapter','Third sky')
+  await click('copyChapter')
+  await name(page,'renameChapter','Fourth sky')
   await expect(chapters).toHaveCount(8)
   const order = await chapters.locator('.selectItem span').allTextContents()
   await click('viewIndex')
@@ -371,7 +373,7 @@ test('Moving an edited page to another chapter preserves its text and a duplicat
   await page.locator('#viewIndex').click()
   await f.locator('.contents-turn a').click()
   await expect(f.locator('.entry .numeral').first()).toHaveText('VIII.')
-  await expect(f.locator('.entry-title')).toHaveText(['Armorial','Correspondence'])
+  await expect(f.locator('.entry-title')).toHaveText(['Armorial'])
   expect(errors).toEqual([])
 })
 

@@ -158,14 +158,24 @@ export function createMusic(t) {
   // Readers see nothing of the songbook; the Sound button silences the music with the pages.
   function greet() {
     if (!songs || word) return
-    openSong(songs[0]).catch(()=>{})
-    const start = (e) => {
-      if (hushed || word || !audio.paused || e.target.closest?.('#sound, #songbook')) return
-      hear()
-      mix?.resume()
-      play()
-    }
-    onGesture(start)
+    openSong(songs[0]).then(() => { if (granted && !hushed && !word && idle()) play() }).catch(()=>{})
+  }
+  // Browsers grant sound at the first gesture and no sooner, and readers open the book with one,
+  // often before the songbook has arrived. That gesture starts the element on silence, so the
+  // music may begin the moment its first song is open; a later gesture retries a failed start.
+  let granted = false
+  const idle = () => audio.paused || audio.src === silence
+  function listen() {
+    onGesture(e => {
+      if (e.target.closest?.('#sound, #songbook')) return
+      if (!granted) {
+        granted = true
+        hear()
+        mix?.resume()
+        if (!audio.src) { audio.src = silence; audio.play().catch(()=>{}) }
+      }
+      if (songs && !word && !hushed && idle()) play()
+    })
   }
   function blend() {
     if (mix) mix.mix(volume/100,distance/100)
@@ -183,7 +193,7 @@ export function createMusic(t) {
   async function play(index) {
     hear()
     failed = false
-    if (index != null || !audio.src) {
+    if (index != null || !audio.src || audio.src === silence) {
       current = ((index ?? current) + songs.length) % songs.length
       const song = songs[current]
       if (!song.url && song.key) {
@@ -213,6 +223,8 @@ export function createMusic(t) {
     update()
   }
   audio.onended = ()=>{ if (audio.src !== silence) play(current+1) }
+  // The next song is opened while this one plays, so one follows the other without a pause.
+  audio.onplaying = ()=>{ if (songs && audio.src !== silence) openSong(songs[(current+1)%songs.length]).catch(()=>{}) }
   const openSong = async song => {
     song.url ||= URL.createObjectURL(new Blob([await unseal(song.key, await sealedFile(song.sealed))], {type:'audio/mpeg'}))
   }
@@ -364,7 +376,10 @@ export function createMusic(t) {
       if (word) open()
       else ask()
     })
-    if (crypto.subtle) steward().then(admit).then(heard => heard && greet()).catch(() => {})
+    if (crypto.subtle) {
+      listen()
+      steward().then(admit).then(heard => heard && greet()).catch(() => {})
+    }
   }
   return {
     open,
