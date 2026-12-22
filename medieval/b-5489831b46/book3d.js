@@ -108,6 +108,11 @@ uniform vec2 uOccSpan;
 uniform float uShadowOn;
 const vec2 DISK[12] = vec2[](vec2(-.326,-.406), vec2(-.840,-.074), vec2(-.696,.457), vec2(-.203,.621), vec2(.962,-.195), vec2(.473,-.480), vec2(.519,.767), vec2(.185,-.893), vec2(.507,.064), vec2(.896,.412), vec2(-.322,-.933), vec2(-.792,-.598));
 ${NOISE}
+#ifdef CALM
+// No leaf is up: a program without the shadow search runs at half the cost.
+float above(vec3 P) { return 0.; }
+float lampShadow(vec3 P, float gap) { return 1.; }
+#else
 // How far the nearest lifted leaf hangs above P, from a top-down depth map; 0 when none does.
 float above(vec3 P) {
   if (uShadowOn < .5) return 0.;
@@ -147,6 +152,7 @@ float lampShadow(vec3 P, float gap) {
   }
   return .085 + .915*sum / 24.;
 }
+#endif
 vec3 brdf(vec3 N, vec3 V, vec3 L, vec3 diff, vec3 F0, float r) {
   float NL = dot(N, L);
   if (NL <= 0.) return vec3(0);
@@ -160,21 +166,43 @@ vec3 brdf(vec3 N, vec3 V, vec3 L, vec3 diff, vec3 F0, float r) {
   vec3 F = F0 + (1. - F0) * pow(1. - VH, 5.);
   return (diff * (1. - F) + 3.14159 * D * G * F / (4. * NV * NL + .001)) * NL;
 }
+vec3 ambient(vec3 N, vec3 diff, vec3 F0, float rough, float metal) {
+  return mix(uGround, uSky, .5 + .5 * N.y) * diff + F0 * metal * uSky * 2.4 * (1. - rough);
+}
+// A lamp at reading distance, not the sun: the far corner of the spread gets less of it.
+vec3 lamp(vec3 P, vec3 N, vec3 V, vec3 diff, vec3 F0, float rough) {
+  vec3 Ll = uLamp - P;
+  float fall = mix(1., uLampD0 * uLampD0 / dot(Ll, Ll), .6);
+  return brdf(N, V, normalize(Ll), diff, F0, rough) * uLampCol * fall;
+}
+float reach(vec3 P) {
+  vec3 Lc = uCur - P;
+  float att = 1. / (1. + dot(Lc, Lc) / (uCurRange * uCurRange));
+  return att * att;
+}
 vec3 light(vec3 P, vec3 N, vec3 alb, vec3 F0, float rough, float metal, float ao, float sh) {
   vec3 V = normalize(uCam - P);
   vec3 diff = alb * (1. - metal);
-  vec3 c = mix(uGround, uSky, .5 + .5 * N.y) * diff * ao;
-  // A lamp at reading distance, not the sun: the far corner of the spread gets less of it.
-  vec3 Ll = uLamp - P;
-  float fall = mix(1., uLampD0 * uLampD0 / dot(Ll, Ll), .6);
-  c += brdf(N, V, normalize(Ll), diff, F0, rough) * uLampCol * sh * fall;
-  vec3 Lc = uCur - P;
-  float dc = length(Lc);
-  float att = 1. / (1. + dc * dc / (uCurRange * uCurRange));
-  c += brdf(N, V, Lc / dc, diff, F0, rough) * uCurCol * att * att;
-  c += F0 * metal * uSky * 2.4 * (1. - rough) * ao;
-  return c;
+  return ambient(N, diff, F0, rough, metal) * ao + lamp(P, N, V, diff, F0, rough) * sh
+    + brdf(N, V, normalize(uCur - P), diff, F0, rough) * uCurCol * reach(P);
 }
+// How much a lifted leaf darkens what lies under it: a page, or the boards and the desk.
+float under(float gap, float most, vec2 rise, float width) { return 1. - most * smoothstep(rise.x, rise.y, gap) * exp(-gap / (.3 * width)); }
+#ifdef STILL
+// The still life (stillLife): what the lamp and the room give each point, and what the candle needs.
+layout(location = 0) out vec4 oRoom;     // ambient light; occlusion, negative off the pages
+layout(location = 1) out vec4 oLamp;     // lamp light before any moving shadow; roughness
+layout(location = 2) out vec4 oNormal;
+layout(location = 3) out vec4 oDiffuse;  // square roots, for the dark end
+layout(location = 4) out vec4 oSpecular;
+void keep(vec3 N, vec3 diff, vec3 F0, float rough, vec4 room, vec3 lit) {
+  oRoom = room;
+  oLamp = vec4(lit, rough);
+  oNormal = vec4(N * .5 + .5, 1.);
+  oDiffuse = vec4(sqrt(diff), 1.);
+  oSpecular = vec4(sqrt(F0), 1.);
+}
+#endif
 vec3 film(vec3 c) {
   c *= uExposure;
   // A lens darkens towards its corners, outside the book.
@@ -194,15 +222,6 @@ vec3 bump(vec3 N, vec3 P, vec2 uv, vec2 slope) {
   return normalize(N - (slope.x * T + slope.y * B) * k);
 }`
 
-// Normalized to the width and height of one leaf. The contact shadow uses
-// the same moving centre-line and cut length as the cloth.
-const MARKER = `
-uniform float uPull;
-const float ribbonLength = .153;
-float ribbonStart() { return -.017 - .18*uPull; }
-float ribbonX(float t) { return -.088 + .015*t - .003*sin(4.*t); }
-`
-
 const PAGE_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
@@ -216,10 +235,11 @@ uniform sampler2D uColF, uHgtF, uMatF, uColB, uHgtB, uMatB, uSkinF, uSkinB, uGra
 uniform vec2 uSize, uTexel, uGrainScale;
 uniform vec2 uPrimer;
 uniform float uFlipF, uRelief, uShow, uPacked;
-${MARKER}
 ${LIGHT}
 ${DECKLE}
+#ifndef STILL
 out vec4 outColor;
+#endif
 vec3 toGamma(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
 vec3 softLight(vec3 b, float s) {
@@ -305,30 +325,34 @@ void main() {
   // The other side of the same skin shows faintly through it.
   float through = clamp((.34 - dot(other, vec3(.3, .59, .11))) * 2.6, 0., 1.) * (1. - ink - paint - gold);
   alb *= 1. - uShow * through;
+  float ao = 1.;
+#ifndef STILL
   float gap = above(vPos);
-  float ao = 1. - .36 * smoothstep(1.5, 22., gap) * exp(-gap / (.3 * uSize.x));
+  ao = under(gap, .36, vec2(1.5, 22.), uSize.x);
+#endif
   float spine = abs(vPos.x) / uSize.x;
   float hollow = .73 * exp(-spine*29.) + .23 * exp(-spine*220.);
   ao *= 1. - hollow * (1. - smoothstep(2., 30., vZ));
   ao *= 1. - .17 * (1.-smoothstep(0., 4., edge-torn));
-  // Contact shadow from the strip of cloth tucked into the head.
-  vec2 under = vPos.xz / vec2(uSize.x,uSize.y);
-  float along = (under.y + .5 - ribbonStart()) / ribbonLength;
-  float lateral = abs(under.x - ribbonX(along) - .005);
-  float shade = (1.-smoothstep(.013,.041,lateral))*(1.-smoothstep(.91,1.07,along));
-  ao *= 1. - .58 * shade * (1.-smoothstep(1., 16., vZ));
+#ifndef STILL
   float sh = lampShadow(vPos, gap) * mix(1., ao, .86);
+#endif
   // Vellum has a satin sheen that rakes across its cockles; the ink sits in it, darker and duller.
   vec3 F0 = mix(vec3(.022 - .006 * ink), clamp(alb * 1.35 + .1, 0., 1.), gold);
   float rough = .74 + .2 * (pores - .5) - .1 * ink - .1 * paint - .39 * gold;
-  vec3 c = light(vPos, N, alb, F0, rough, gold * .85, ao, sh);
   // Light from behind passes through vellum, carrying the shadow of the other side's ink.
   vec3 L = normalize(uLamp - vPos);
-  c += max(0., -dot(N, L)) * .3 * alb * uLampCol * (1. - through * 2.) * uShow * 14.;
+  vec3 behind = max(0., -dot(N, L)) * .3 * alb * uLampCol * (1. - through * 2.) * uShow * 14.;
   // A satin sheen on the skin at grazing angles.
   vec3 V = normalize(uCam - vPos);
-  c += pow(1. - max(dot(N, V), 0.), 4.) * .05 * uLampCol * (1. - ink - gold) * sh;
-  outColor = vec4(film(c), 1.);
+  vec3 sheen = pow(1. - max(dot(N, V), 0.), 4.) * .05 * uLampCol * (1. - ink - gold);
+#ifdef STILL
+  vec3 diff = alb * (1. - gold * .85);
+  keep(N, diff, F0, rough, vec4(ambient(N, diff, F0, rough, gold * .85) * ao + behind, ao),
+    (lamp(vPos, N, V, diff, F0, rough) + sheen) * mix(1., ao, .86));
+#else
+  outColor = vec4(film(light(vPos, N, alb, F0, rough, gold * .85, ao, sh) + behind + sheen * sh), 1.);
+#endif
 }`
 
 const SOLID_VS = `#version 300 es
@@ -340,7 +364,6 @@ uniform mat4 uVP;
 uniform highp int uMode;
 uniform vec2 uPage;
 uniform float uTopY;
-${MARKER}
 ${RELIEF}
 out vec3 vPos;
 out vec3 vN;
@@ -349,26 +372,11 @@ void main() {
   vPos = aPos;
   vN = aNormal;
   vUV = aUV;
-  if (uMode == 3) {
-    // Feed the ribbon around the head of the binding, out of the moving leaf's path.
-    float x = -ribbonX(aUV.y) - .048*(aUV.x-.5);
-    float travel = ribbonLength*aUV.y + .002*(aUV.x-.5) + ribbonStart();
-    // Half a roll behind the head, with the tail tucked into the page block.
-    float bend = clamp((-.012-travel)/.018, 0., 3.14159);
-    float v = max(-.012,travel) - .018*sin(bend);
-    float drop = .018*(1.-cos(bend));
-    float drape = .0055 + .0018*cos((aUV.x-.5)*5.) + .0015*sin(9.*aUV.y+aUV.x)
-      + .008*exp(-pow(abs(v-.002),2.)*2400.) + .011*sin(uPull*3.14159)*aUV.y;
-    vPos.x = -x*uPage.x;
-    vPos.z = uPage.y*(v-.5);
-    vPos.y = uTopY + surface(x,max(v,0.),-1.,uPage) + (drape-drop)*uPage.y;
-  }
   gl_Position = uVP * vec4(vPos, 1.);
 }`
 
 const SOLID_FS = `#version 300 es
 precision highp float;
-${MARKER}
 precision highp sampler2D;
 in vec3 vPos;
 in vec3 vN;
@@ -380,7 +388,9 @@ uniform vec4 uBoard;
 uniform vec2 uPage;
 uniform float uTopY, uSoft;
 ${LIGHT}
+#ifndef STILL
 out vec4 outColor;
+#endif
 float lum(vec2 uv) { return dot(texture(uTex, uv).rgb, vec3(.3, .59, .11)); }
 float sdBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 void main() {
@@ -445,25 +455,6 @@ void main() {
     F0 += vec3(.11,.052,.012)*gilt;
     float shadow = sdBox(vPos.xz, vec2(uPage.x, uPage.y*.5), uBoard.z);
     ao = mix(.16,1.,smoothstep(-.1,.85,shadow/uBoard.w))*(.71+.29*smoothstep(.0,.013,vPos.y/uPage.y));
-  } else if (uMode == 3) {
-    // Woven marker: an abraded herringbone selvedge and loose fibres at the cut end.
-    vec2 st = vUV;
-    if (st.y*ribbonLength + ribbonStart() < -.066) discard;
-    float strand = noise(vec2(st.x*64., st.y*9.));
-    float cut = .967 + .024*st.x - .04*abs(sin(st.x*4.)) + .034*strand;
-    if (st.y > cut || abs(st.x-.5) > .493-.014*noise(st*37.)) discard;
-    float thread = (1.-smoothstep(.008,.032,abs(abs(st.x-.5)-.388)));
-    float weft = .5 + .5*sin(st.y*350. + 5.*abs(fract(st.x*8.)-.5));
-    float warp = sin(st.x*285. + .9*weft)*smoothstep(0.,.022,.026-fwidth(st.x));
-    alb = texture(uTex, st*vec2(.12,.46)).rgb;
-    alb = mix(vec3(.155,.010,.0045) + .36*alb,vec3(.5,.23,.045),thread*.82);
-    alb *= .47 + strand*.44 + weft*.19 + warp*.13;
-    float end = st.y*ribbonLength + ribbonStart();
-    ao = .38 + .59*smoothstep(-.036,.008,end);
-    F0 = vec3(.018);
-    rough = .83;
-    N = normalize(cross(dFdy(vPos),dFdx(vPos)));
-    if (N.y<0.) N = -N;
   } else {
     // Edges of the gathered leaves, uneven and greyed by handling.
     // Independent stepped gatherings. Sub-leaves and their shadows are resolved in the shader.
@@ -484,11 +475,14 @@ void main() {
     rough = .92;
     N = normalize(N + vec3(0, .25 + n*.28 + .74*t, 0));
   }
+#ifdef STILL
+  keep(N, alb, F0, rough, vec4(ambient(N, alb, F0, rough, 0.) * ao, -max(ao, .001)),
+    lamp(vPos, N, normalize(uCam - vPos), alb, F0, rough) * ao);
+#else
   float gap = above(vPos);
-  ao *= 1. - .5 * smoothstep(.4, 4., gap) * exp(-gap / (.3 * uPage.x));
-  float sh = lampShadow(vPos, gap);
-  vec3 c = light(vPos, N, alb, F0, rough, 0., ao, sh * ao);
-  outColor = vec4(film(c), 1.);
+  ao *= under(gap, .5, vec2(.4, 4.), uPage.x);
+  outColor = vec4(film(light(vPos, N, alb, F0, rough, 0., ao, lampShadow(vPos, gap) * ao)), 1.);
+#endif
 }`
 
 const DEPTH_FS = `#version 300 es
@@ -520,6 +514,40 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.x, int(gl_FragCoord.y) - uTop);
   vec3 c = texelFetch(uBand, p, 0).rgb;
   color = vec4(mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)), texelFetch(uRelief,p,0).r);
+}`
+
+// The still life under a new candle and new shadows: the same sums as light(), read back a pixel at a time.
+const RELIGHT_FS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D uRoom, uLit, uNormal, uDiffuse, uSpecular, uDepth;
+uniform mat4 uInvVP;
+uniform vec2 uSize;
+${LIGHT}
+out vec4 outColor;
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  float z = texelFetch(uDepth, at, 0).r;
+  gl_FragDepth = z;
+  if (z == 1.) { outColor = vec4(.03, .018, .01, 1.); return; }
+  vec4 room = texelFetch(uRoom, at, 0), lit = texelFetch(uLit, at, 0);
+  vec4 p = uInvVP * vec4(vec3(gl_FragCoord.xy / uView, z) * 2. - 1., 1.);
+  vec3 P = p.xyz / p.w;
+  float gap = above(P), sh = lampShadow(P, gap), ao;
+  if (room.a > 0.) {
+    ao = under(gap, .36, vec2(1.5, 22.), uSize.x);
+    sh *= mix(1., room.a * ao, .86) / mix(1., room.a, .86);
+  } else {
+    ao = under(gap, .5, vec2(.4, 4.), uSize.x);
+    sh *= ao;
+  }
+  vec3 c = room.rgb * ao + lit.rgb * sh;
+  vec3 near = uCurCol * reach(P);
+  if (near.r > .0002) {
+    vec3 diff = texelFetch(uDiffuse, at, 0).rgb, F0 = texelFetch(uSpecular, at, 0).rgb;
+    c += brdf(normalize(texelFetch(uNormal, at, 0).xyz * 2. - 1.), normalize(uCam - P), normalize(uCur - P), diff * diff, F0 * F0, lit.a) * near;
+  }
+  outColor = vec4(film(c), 1.);
 }`
 
 // Column-major 4x4 helpers.
@@ -607,7 +635,6 @@ const ANIMATED = {
 // phone its own width back, so the flat codex stacks its leaves at a readable size.
 export function flatten() {
   const root = document.documentElement
-  document.getElementById('chapter-rose')?.remove()
   if (!root.hasAttribute('data-phone')) return
   delete root.dataset.phone
   document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1'
@@ -627,7 +654,7 @@ export function startBook(env) {
   const complete = !!env.cover
   let gathering = complete
   const canvas = document.createElement('canvas')
-  const gl = canvas.getContext('webgl2', { antialias: !phone, alpha: false, powerPreference: 'high-performance' })
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' })
   if (!gl) return flatten(), null
   // Device pixels per layout pixel. A phone lays out 1000 pixels, so its own density overstates
   // what the canvas needs. WebKit already folds the page scale into devicePixelRatio, Chrome does not.
@@ -667,12 +694,13 @@ export function startBook(env) {
     compiling.push(pass)
     return pass
   }
-  function linked() {
+  function linked(failed = unlight) {
     if (parallel && compiling.some(({ p }) => !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR))) return false
     for (const { p, u } of compiling) {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
         console.warn('Cannot light the book', gl.getProgramInfoLog(p))
-        unlight()
+        compiling.length = 0
+        failed()
         return false
       }
       const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS)
@@ -748,6 +776,7 @@ export function startBook(env) {
   // A phone gets one set of textures at reading density. No second set of large
   // uploads to interrupt the first swipe. The desktop refines its scans when idle.
   const sharpen = []
+  let pieces = 0, inks = 0 // count the changes to the scans and meshes, and to the leaves
   const liteFirst = !globalThis.codexResources
   let transfers = Promise.resolve()
   function betweenFrames(send) {
@@ -771,10 +800,16 @@ export function startBook(env) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap)
       if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, anisoMax)
-      t.size = [img.naturalWidth, img.naturalHeight]
+      t.size = [img.naturalWidth || img.width, img.naturalHeight || img.height]
       t.loaded = true
+      img.close?.()
+      ++pieces
       wake()
     }
+    // A desktop's full scans run to 27 megapixels. Handed over as <img>, each is decoded again on the
+    // page's own thread as it is uploaded; a bitmap arrives already decoded.
+    const bitmap = async (path) => createImageBitmap(await (await fetch(asset(path))).blob(),
+      { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
     const load = (path) => {
       const img = new Image()
       img.src = asset(path)
@@ -783,7 +818,7 @@ export function startBook(env) {
         left === hides && !document.hidden ? Promise.reject(error) : back().then(() => load(path)))
     }
     let fetching
-    const full = () => fetching ||= load(src).then((img) => {
+    const full = () => fetching ||= (liteFirst && !phone ? bitmap(src).catch(() => load(src)) : load(src)).then((img) => {
       t.sharp = true
       // A leaf in motion keeps its frames: the sharper scan waits for it to land.
       const apply = () => {
@@ -913,6 +948,7 @@ export function startBook(env) {
   function measure() {
     const W = book.offsetWidth, H = book.offsetHeight
     if (W === L.W && H === L.H) return false
+    ++pieces
     Object.assign(L, { W, H, pw: W / 2, ph: H })
     L.board = 0.020 * H
     L.block = 0.062 * H
@@ -1011,13 +1047,6 @@ export function startBook(env) {
       }
     }
     mesh('edges', edges)
-    const cloth = []
-    for (let i=0;i<14;i++) for (let j=-20;j<56;j++) {
-      const uv = [[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([x,y])=>[x/14,y/56])
-      // SOLID_VS places the ribbon directly from its cloth coordinates.
-      cloth.push({p:uv.map(()=>[0,0,0]), n:[0,1,0], uv})
-    }
-    mesh('marker', cloth)
     return true
   }
 
@@ -1123,6 +1152,7 @@ export function startBook(env) {
   }
 
   // The reading layout projected onto the page plane, so the DOM lies exactly over the leaves.
+  let projected
   function align() {
     const vw = innerWidth / 2, vh = innerHeight / 2
     const A = (r) => [VP[r], VP[8 + r], VP[r] * (-L.W / 2) + VP[4 + r] * L.top + VP[8 + r] * (-L.H / 2) + VP[12 + r]]
@@ -1133,18 +1163,20 @@ export function startBook(env) {
     // The same projection scaled to w = 1 at the book's corner: WebKit places and hit-tests the
     // page wrongly with the raw, very large homogeneous terms, while Chrome takes either.
     const k = Math.abs(m[15]) > 1e-9 ? m[15] : 1
-    book.style.transform = `matrix3d(${m.map((v) => +(v / k).toPrecision(9)).join(',')})`
+    const projection = `matrix3d(${m.map((v) => +(v / k).toPrecision(9)).join(',')})`
+    if (projection !== projected || !book.style.transform) book.style.transform = projected = projection
   }
 
   // Leaves on the GPU ------------------------------------------------------------------------
   // Canvases to paint on, one set per size: the press and the open spread paint at different sizes.
   const scratches = new Map()
+  let leafs = 0
   function newLeafTex({W, H, primer = 0}, side) {
     const hw = Math.ceil(W / 2), hh = Math.ceil(H / 2)
     // The ink lies on opaque white. Store its relief in the unused linear
     // alpha channel: one fewer full-size texture and mip chain for every leaf.
     initStage()
-    return { W, H, side, primer, albedo: texture(W, H, gl.SRGB8_ALPHA8, levels(W, H)),
+    return { id: ++leafs, W, H, side, primer, albedo: texture(W, H, gl.SRGB8_ALPHA8, levels(W, H)),
       height: stageProg ? null : texture(W, H, gl.R8, levels(W, H)),
       mat: texture(hw, hh, gl.R8, levels(hw, hh)) }
   }
@@ -1152,6 +1184,7 @@ export function startBook(env) {
     if (t) for (const k of ['albedo', 'height', 'mat']) gl.deleteTexture(t[k])
   }
   function mipmaps(tex) {
+    tex.rev = ++inks
     for (const k of ['albedo', 'height', 'mat']) {
       if (!tex[k]) continue
       gl.bindTexture(gl.TEXTURE_2D, tex[k])
@@ -1162,6 +1195,8 @@ export function startBook(env) {
   // the frames while it does. The colour goes through a plain texture a band of rows at a time, and a
   // pass writes each band into the sRGB texture: the same bytes, decoded here and encoded on write.
   const STAGE_ROWS = 192
+  // Behind the cover, or for a reader already waiting, a desktop prints a third of a leaf at a time.
+  const PRESS_ROWS = 704
   const stages = new Map()
   let stageProg, stageFB, stageVAO
   function initStage() {
@@ -1187,7 +1222,7 @@ export function startBook(env) {
     }
     // WebKit can copy the entire source canvas for every partial upload. The
     // standard sheets share one pair of staging buffers.
-    const step = gathering ? src.height : STAGE_ROWS
+    const step = gathering ? (phone ? src.height : PRESS_ROWS) : STAGE_ROWS
     const key = src.width + 'x' + step
     let band = stages.get(key)
     if (!band) {
@@ -1225,6 +1260,7 @@ export function startBook(env) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
   function upload(tex, r, scratch, mips = true) {
+    tex.rev = ++inks
     const [x0, y0, x1, y1] = r
     const put = (t, x, y, w, h, format, src) => {
       gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x)
@@ -1288,7 +1324,7 @@ export function startBook(env) {
   const BAND = 192
   async function bakeSoon(page, side, still, urgent = () => false) {
     const tex = newLeafTex(page, side)
-    if (gathering && still() && !lost) {
+    if (gathering && phone && still() && !lost) {
       const scratch = scratchFor(page)
       const rect = draw(page, scratch)
       await breath()
@@ -1306,14 +1342,15 @@ export function startBook(env) {
       await new Promise(requestAnimationFrame)
       return tex
     }
-    for (let y = 0; y < page.H; y += BAND) {
+    for (let y = 0, band; y < page.H; y += band) {
+      band = !phone && (gathering || urgent()) ? PRESS_ROWS : BAND
       while ((turn || drag || busyReading()) && !urgent() && still() && !lost) await new Promise(requestAnimationFrame)
       if (!still() || lost) return freeLeafTex(tex), null
       const scratch = scratchFor(page)
-      const r = draw(page, scratch, [0, y, page.W, Math.min(page.H, y + BAND)])
+      const r = draw(page, scratch, [0, y, page.W, Math.min(page.H, y + band)])
       if (r) upload(tex, r, scratch, false)
       // The last band leaves the whole leaf on the canvas: nothing else paints between them here.
-      if (y + BAND >= page.H) imprint(page, side, scratch)
+      if (y + band >= page.H) imprint(page, side, scratch)
       await breath()
     }
     if (!still() || lost) return freeLeafTex(tex), null
@@ -1326,9 +1363,8 @@ export function startBook(env) {
   const cacheKey = (chapter, key) => complete && key ? chapter + '/' + key : chapter
   const pending = new Map()
   let open = null // the spread lying open
-  let blank = null
   let turn = null // { sheet, from, to, target, mode: 'drag' | 'fall', complete, auto }
-  const kept = (s) => s === open || s === turn?.from || s === turn?.to || s === blank
+  const kept = (s) => s === open || s === turn?.from || s === turn?.to
   function freeSpread(s) {
     if (!s || kept(s) || [...cache.values()].includes(s)) return
     freeLeafTex(s.verso)
@@ -1342,6 +1378,7 @@ export function startBook(env) {
         freeSpread(s)
       }
   }
+  const printed = (chapter) => cache.get(chapter)?.lang === root.lang
   function remember(s) {
     const key = cacheKey(s.chapter, s.key)
     const old = cache.get(key)
@@ -1372,12 +1409,14 @@ export function startBook(env) {
       if (flat) root.classList.remove('gl')
     }
   }
-  function measureLive() {
+  // Reads both leaves, or only those that hold one of these elements (null for the other).
+  function measureLive(els) {
     const W = texWidth(true)
     return unveiled(() => {
       const leaves = [...spread.querySelectorAll(':scope > .leaf')]
       const controls = [...tools.querySelectorAll('.controls > *, .language button, #transcribe')]
-      return leaves.map((leaf) => collect(leaf, controlsIn(leaf, controls), W, surveyWidth))
+      const holds = (leaf) => !els || els.some((el) => leaf.contains(el) || (!spread.contains(el) && controlsIn(leaf, [el]).length))
+      return leaves.map((leaf) => holds(leaf) ? collect(leaf, controlsIn(leaf, controls), W, surveyWidth) : null)
     })
   }
   // Layout is only final once its faces and pictures have arrived.
@@ -1412,8 +1451,8 @@ export function startBook(env) {
     link.href = asset('codex.css')
   })
   const flat = document.createElement('style')
-  // collect() skips the skin, grain and bookmark, so the press does not even lay them out or fetch their scans.
-  flat.textContent = '#book{position:absolute;left:0;top:0;margin:0}#book,.leaf{transform:none!important}.vellum,.grain,.bookmark{display:none!important}'
+  // collect() skips the skin and grain, so the press does not even lay them out or fetch their scans.
+  flat.textContent = '#book{position:absolute;left:0;top:0;margin:0}#book,.leaf{transform:none!important}.vellum,.grain{display:none!important}'
   if (phone) flat.textContent += '#book{width:920px}'
   const pressBook = document.createElement('main')
   pressBook.id = 'book'
@@ -1499,7 +1538,8 @@ export function startBook(env) {
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
     if (fence) {
       gl.flush()
-      while (active() && gl.clientWaitSync(fence,0,0) === gl.TIMEOUT_EXPIRED) await new Promise(requestAnimationFrame)
+      // On a timer: asking for frames would have the page restyle every star in the sky for each.
+      while (active() && gl.clientWaitSync(fence,0,0) === gl.TIMEOUT_EXPIRED) await new Promise(r => setTimeout(r, 30))
       gl.deleteSync(fence)
     }
   }
@@ -1612,14 +1652,13 @@ export function startBook(env) {
   // What each leaf shows on its two faces, and what lies beneath it.
   function faces() {
     const c = env.chapter()
-    const prev = cache.get(c - 1), next = cache.get(c + 1), b = blank
+    const prev = cache.get(c - 1), next = cache.get(c + 1)
     const out = {
-      left: { front: open?.verso, back: prev?.recto ?? b?.recto, base: prev?.verso ?? b?.verso },
-      right: { front: open?.recto, back: next?.verso ?? b?.verso, base: next?.recto ?? b?.recto },
+      left: { front: open?.verso, back: prev?.recto, base: prev?.verso },
+      right: { front: open?.recto, back: next?.verso, base: next?.recto },
     }
     if (turn) {
-      const { from } = turn
-      const to = turn.to ?? b
+      const { from, to } = turn
       if (turn.sheet === sheets.right) {
         out.right = { front: from.recto, back: to?.verso, base: to?.recto }
         out.left.front = from.verso
@@ -1646,7 +1685,6 @@ export function startBook(env) {
     return { sheet, s, v, corner, dc, target, grab: s > 0.84 * L.pw || dc < 0.2 * L.pw }
   }
 
-  let ribbonPull = 0
   let drag = null
   function onMove(e) {
     if (book.inert || editing() || (phone && e.pointerType === 'touch')) return
@@ -1670,11 +1708,11 @@ export function startBook(env) {
     } else {
       const z = turn ? null : zone(pointer.hit)
       for (const sh of Object.values(sheets)) {
-        const near = z && z.sheet === sh && z.dc < 0.26 * L.pw
+        const near = z && z.sheet === sh && z.dc < 0.26 * L.pw && printed(z.target)
         sh.tpeel = near ? (1 - z.dc / (0.26 * L.pw)) ** 1.6 : 0
         if (near) sh.corner = z.corner
       }
-      book.style.cursor = z?.grab && !e.target.closest?.(interactive) ? 'grab' : ''
+      book.style.cursor = z?.grab && printed(z.target) && !e.target.closest?.(interactive) ? 'grab' : ''
       if (z && (z.grab || z.dc < 0.3 * L.pw)) neighbour(z.target)
     }
     wake()
@@ -1685,6 +1723,8 @@ export function startBook(env) {
     if (!wide.matches || lost) return
     const z = zone(ray(e.clientX, e.clientY))
     if (!z?.grab) return
+    // A leaf lifts once both its faces are printed: the reader never uncovers a bare one.
+    if (!printed(z.target)) return void neighbour(z.target)
     e.preventDefault()
     e.target.setPointerCapture?.(e.pointerId)
     const { sheet, target } = z
@@ -1693,9 +1733,8 @@ export function startBook(env) {
     sheet.V = [0, 0]
     sheet.peel = sheet.tpeel = 0
     drag = { sheet, target: [...sheet.C0], x: e.clientX, y: e.clientY, moved: false, vel: [0, 0], last: [z.s, z.v], t: performance.now(), down: performance.now() }
-    turn = { sheet, from: open, to: cache.get(target)?.lang === root.lang ? cache.get(target) : null, target, mode: 'drag' }
+    turn = { sheet, from: open, to: cache.get(target), target, mode: 'drag' }
     root.dataset.turn = sheet.side > 0 ? 'forward' : 'back'
-    neighbour(target)?.then((s) => turn && turn.target === target && s && (turn.to = s))
     book.style.cursor = 'grabbing'
     wake()
   }
@@ -1882,7 +1921,9 @@ export function startBook(env) {
       const els = [...dirty]
       dirty.clear()
       const whole = els.includes(spread)
-      const pages = measureLive()
+      let pages = measureLive(whole || editing() ? null : els)
+      const unlike = () => pages.some((page, i) => page && (page.W !== cur[i ? 'recto' : 'verso'].W || page.H !== cur[i ? 'recto' : 'verso'].H))
+      if (pages.includes(null) && unlike()) pages = measureLive()
       const landing = [...lifted].filter((el) => el.dataset.lifted === 'landing')
       const regions = { verso: null, recto: null }
       if (!whole)
@@ -1894,7 +1935,7 @@ export function startBook(env) {
             const rects = [now, lastBox.get(el) || now]
             lastBox.set(el, now)
             for (const [i, name] of [[0, 'verso'], [1, 'recto']]) {
-              if (side && side !== name) continue
+              if ((side && side !== name) || !pages[i]) continue
               const { box: b, s, W } = pages[i]
               const pad = 0.025 * W
               for (const r of rects) {
@@ -1906,10 +1947,9 @@ export function startBook(env) {
             }
           }
         })
-      await Promise.all(pages.map(prepare))
+      await Promise.all(pages.map((page) => page && prepare(page)))
       if (open !== cur || turn) return release()
-      const resized = pages[0].W !== cur.verso.W || pages[0].H !== cur.verso.H || pages[1].W !== cur.recto.W || pages[1].H !== cur.recto.H
-      if ((whole || resized) && !editing()) {
+      if ((whole || (!pages.includes(null) && unlike())) && !editing()) {
         // Both leaves anew, a band at a time into new textures, traded in together. A pressed leaf
         // is replaced by its sharper live copy this way after every turn.
         const still = () => open === cur && cur.chapter === env.chapter() && cur.lang === root.lang
@@ -1926,6 +1966,7 @@ export function startBook(env) {
         }
       } else for (const [i, name] of [[0, 'verso'], [1, 'recto']]) {
         const page = pages[i]
+        if (!page) continue
         cur.pages[name] = page
         if (page.W !== cur[name].W || page.H !== cur[name].H) {
           freeLeafTex(cur[name])
@@ -1980,10 +2021,12 @@ export function startBook(env) {
   const hover = (e) => {
     if (editing() || phone) return
     const el = e.target.closest?.('a, button')
-    if (!el || !book.contains(el) || el.closest('.language, .bookmark')) return
+    if (!el || !book.contains(el) || el.closest('.language')) return
+    // Crossing from a link's words to its own picture changes nothing on the page.
+    if (el.contains(e.relatedTarget)) return
     const region = el.closest('.entry, .works a, .diagram button, .controls > *, .links, .mail') || el
     queueLive(region)
-    setTimeout(() => queueLive(region), 300)
+    if (region.getAnimations({ subtree: true }).length) setTimeout(() => queueLive(region), 300)
   }
   for (const type of ['pointerover', 'pointerout', 'focusin', 'focusout']) book.addEventListener(type, hover)
   spread.addEventListener('input', (e) => e.target.closest('[data-lifted]') || queueLive(e.target.closest('.transit .control') || e.target))
@@ -2047,7 +2090,9 @@ export function startBook(env) {
   function resize() {
     if (!wide.matches || lost) return
     fittedAspect = null
-    if (measure() && open) {
+    const shape = L.H / L.W
+    // The bound leaves are printed at one size for every window: only another shape spoils them.
+    if (measure() && open && !(complete && Math.abs(L.H / L.W - shape) < .003)) {
       ++version
       queueLive()
       for (const [ch, s] of cache) {
@@ -2106,9 +2151,7 @@ export function startBook(env) {
       gl.uniform1i(u[names[i]], unit + i)
     }
   }
-  function drawSheet(sheet, front, back, fold, lift = 0, show = 0.135) {
-    if (!front) return
-    const { u } = pageProg
+  function drawSheet(u, sheet, front, back, fold, lift = 0, show = 0.135) {
     sheetUniforms(u, sheet, fold, lift)
     bindLeaf(u, front, 0, ['uColF', 'uHgtF', 'uMatF'])
     bindLeaf(u, back || front, 3, ['uColB', 'uHgtB', 'uMatB'])
@@ -2125,20 +2168,17 @@ export function startBook(env) {
     gl.uniform1f(u.uRelief, 1.34)
     gl.uniform1f(u.uPacked, stageProg ? 1 : 0)
     gl.uniform1f(u.uShow, back ? show : 0)
-    gl.uniform1f(u.uPull, ribbonPull)
     gl.bindVertexArray(pageVAO)
     gl.drawElements(gl.TRIANGLES, GX * GY * 6, gl.UNSIGNED_SHORT, 0)
   }
-  function drawSolid(name, mode, tex) {
+  function drawSolid(u, name, mode, tex) {
     const m = meshes[name]
     if (!m || (tex && !tex.loaded)) return
-    const { u } = solidProg
     gl.uniformMatrix4fv(u.uVP, false, VP)
     gl.uniform1i(u.uMode, mode)
     gl.uniform4fv(u.uBoard, L.boardRect)
     gl.uniform2f(u.uPage, L.pw, L.ph)
     gl.uniform1f(u.uTopY, L.top)
-    gl.uniform1f(u.uPull, ribbonPull)
     gl.uniform3fv(u.uDip, L.dip)
     gl.uniform1f(u.uCockle, .0062 * L.ph)
     gl.uniform1f(u.uSoft, 0.04 * L.W)
@@ -2179,15 +2219,16 @@ export function startBook(env) {
       ['zoom', 'tzoom'],
     ]) {
       const d = view[t] - view[k]
-      if (Math.abs(d) > 1e-4) {
-        view[k] += d * ease(motion.matches ? 80 : phone ? 13 : 4)
+      // A head that has stopped lets the still life take over: a thousandth of a degree is no motion.
+      if (Math.abs(d) > (k === 'zoom' ? 1e-4 : .003)) {
+        view[k] += d * ease(phone ? 13 : k === 'zoom' ? 9 : 4)
         moving = true
       } else view[k] = view[t]
     }
     for (let i = 0; i < 2; i++) {
       const d = view.tfocus[i] - view.focus[i]
       if (Math.abs(d) > 0.05) {
-        view.focus[i] += d * ease(phone ? (handling ? 32 : 15) : 5)
+        view.focus[i] += d * ease(phone ? (handling ? 32 : 15) : 9)
         moving = true
       }
     }
@@ -2235,15 +2276,6 @@ export function startBook(env) {
       if (Math.hypot(s.M[0] - s.goal[0], s.M[1] - s.goal[1]) < 1.2 && Math.hypot(...s.V) < 24) finishTurn()
       moving = true
     }
-    // Follow actual travel, including a reversed drag. Clear the gutter early,
-    // then let the cloth trail the leaf on the way back down.
-    const leaf = turn?.sheet
-    const travel = leaf?.M ? Math.hypot(leaf.M[0]-leaf.C0[0], leaf.M[1]-leaf.C0[1]) / L.pw : 0
-    const pull = smooth(.012, .57, travel)
-    if (pull < ribbonPull - .001) {
-      ribbonPull += (pull - ribbonPull) * ease(13)
-      moving = true
-    } else ribbonPull = pull
     if (stepSprite(now)) moving = true
     return moving
   }
@@ -2253,7 +2285,12 @@ export function startBook(env) {
     const dt = Math.min(0.05, (now - last) / 1000)
     last = now
     if (!L.W || !open || !wide.matches || lost || !materials()) return
-    if (compiling.length && !linked()) return wake()
+    // Until the still life has compiled the book is lit whole, as it is wherever that cannot run.
+    if (compiling.length) {
+      if (linked(still ? () => { still = null } : unlight)) { if (still) rehearse() }
+      else if (!still) return lost || wake()
+      else setTimeout(wake, 120)
+    }
     // Refit before step aims the camera, even when an idle reader rotates the phone.
     if (phone && (canvas.hidden || fittedAspect == null)) camera()
     const firstFrame = canvas.hidden
@@ -2268,8 +2305,8 @@ export function startBook(env) {
       // unveiled() lends .gl to the flat page while it measures; data-lit marks the book really open.
       root.dataset.lit = ''
       canvas.hidden = false
-      document.getElementById('chapter-rose')?.remove()
       const scans = sharpen.splice(0).map(full => full())
+      composeStill()
       if (env.cover) requestAnimationFrame(async () => {
         try {
           await Promise.all([Promise.allSettled(scans), prepareBook()])
@@ -2305,6 +2342,154 @@ export function startBook(env) {
     align()
     render()
     if (moving || turn || drag) wake()
+  }
+
+  // Most frames move only the candle, or one leaf, over a book and a desk that stay as they were.
+  // Those are shaded once into textures, short of the candle and the moving shadows, and lit again
+  // from there: a fifth of the work of shading the whole view, which an office laptop cannot repeat
+  // at the pace of its screen. While the camera moves, everything is shaded anew.
+  let still = null, lastSolids
+  const STILL_MAPS = [gl.RGBA16F, gl.RGBA16F, gl.RGB10_A2, gl.RGBA8, gl.RGBA8, gl.DEPTH_COMPONENT24]
+  const STILL_COLOURS = [0, 1, 2, 3, 4].map((i) => gl.COLOR_ATTACHMENT0 + i)
+  function composeStill() {
+    if (phone || !gl.getExtension('EXT_color_buffer_float') || gl.getParameter(gl.MAX_DRAW_BUFFERS) < 5) return
+    const as = (name, source) => source.replace('#version 300 es', '#version 300 es\n#define ' + name)
+    still = { page: program(PAGE_VS, as('STILL', PAGE_FS)), solid: program(SOLID_VS, as('STILL', SOLID_FS)),
+      relight: program(STAGE_VS, RELIGHT_FS), calm: program(STAGE_VS, as('CALM', RELIGHT_FS)), vao: gl.createVertexArray() }
+  }
+  function stillMaps() {
+    const fb = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb)
+    const maps = STILL_MAPS.map((format, i) => {
+      const t = gl.createTexture()
+      gl.bindTexture(gl.TEXTURE_2D, t)
+      gl.texStorage2D(gl.TEXTURE_2D, 1, format, canvas.width, canvas.height)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, STILL_COLOURS[i] ?? gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0)
+      return t
+    })
+    gl.drawBuffers(STILL_COLOURS)
+    const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    return { fb, maps, complete }
+  }
+  function sizeStill() {
+    for (const set of [still.solids, still.whole]) {
+      if (!set) continue
+      gl.deleteFramebuffer(set.fb)
+      for (const t of set.maps) gl.deleteTexture(t)
+    }
+    still.size = [canvas.width, canvas.height]
+    still.solids = stillMaps()
+    still.whole = stillMaps()
+    if (!still.whole.complete) still = null
+    return still
+  }
+  // The desk, the boards and the cut edges change only with the camera. Those edges are finer than
+  // a pixel, so they are averaged over four frames, each a fraction of a pixel aside. The leaves
+  // go over a copy: a line lit under the pointer costs one leaf, and nothing beneath it.
+  const ASIDE = [[.125, .375], [-.375, .125], [.375, -.125], [-.125, -.375]]
+  function paintStill(solids, leaves) {
+    if ((still.size?.[0] !== canvas.width || still.size[1] !== canvas.height) && !sizeStill()) return false
+    gl.viewport(0, 0, canvas.width, canvas.height)
+    if (still.scene !== solids) {
+      still.scene = solids
+      still.taken = 0
+    }
+    const sharpening = still.taken < ASIDE.length
+    if (sharpening) {
+      const seen = VP, [x, y] = ASIDE[still.taken++]
+      const aside = [2 * x / canvas.width, 2 * y / canvas.height]
+      VP = seen.map((v, i) => v + (aside[i % 4] ?? 0) * seen[i - i % 4 + 3])
+      gl.bindFramebuffer(gl.FRAMEBUFFER, still.solids.fb)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      gl.enable(gl.BLEND)
+      gl.blendColor(0, 0, 0, 1 / still.taken)
+      gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA)
+      drawSolids(['edges', 'board', 'desk'], still.solid)
+      gl.disable(gl.BLEND)
+      VP = seen
+      if (still.taken < ASIDE.length) wake()
+    }
+    const written = leaves.flatMap(([, front, back, , lift]) => [front.id, front.rev, back?.id, back?.rev, lift]).join()
+    if (sharpening || still.written !== written) {
+      still.written = written
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, still.solids.fb)
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, still.whole.fb)
+      for (const one of STILL_COLOURS) {
+        gl.readBuffer(one)
+        gl.drawBuffers(STILL_COLOURS.map((at) => at === one ? at : gl.NONE))
+        gl.blitFramebuffer(0, 0, ...still.size, 0, 0, ...still.size,
+          gl.COLOR_BUFFER_BIT | (one === STILL_COLOURS[0] ? gl.DEPTH_BUFFER_BIT : 0), gl.NEAREST)
+      }
+      gl.drawBuffers(STILL_COLOURS)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, still.whole.fb)
+      drawLeaves(leaves, still.page)
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    return true
+  }
+  // A driver finishes a program the first time it draws. Turn a leaf once, unseen, so that the
+  // reader's first turn does not wait for it: only the last of these pictures reaches the screen.
+  // Behind the cover it goes a step at a time, so that the sky keeps turning in between.
+  async function rehearse() {
+    const sheet = sheets.right
+    for (const up of [true, true, false, false]) {
+      if (turn || sheet.M || lost) return
+      sheet.C0 = up ? [L.pw, 0.3 * L.ph] : null
+      sheet.M = up ? [0, 0.3 * L.ph] : null
+      render()
+      sheet.C0 = sheet.M = null
+      if (gathering) await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+  }
+  function relight() {
+    const { p, u } = shadowOn ? still.relight : still.calm
+    gl.useProgram(p)
+    setLights(u)
+    for (const [i, name] of ['uRoom', 'uLit', 'uNormal', 'uDiffuse', 'uSpecular', 'uDepth'].entries()) {
+      gl.activeTexture(gl.TEXTURE0 + i)
+      gl.bindTexture(gl.TEXTURE_2D, still.whole.maps[i])
+      gl.uniform1i(u[name], i)
+    }
+    gl.uniformMatrix4fv(u.uInvVP, false, invVP)
+    gl.uniform2f(u.uSize, L.pw, L.ph)
+    gl.bindVertexArray(still.vao)
+    gl.depthFunc(gl.ALWAYS)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.depthFunc(gl.LESS)
+    // The maps are drawn into again later, and must not stay bound for reading.
+    for (let i = 0; i < 6; i++) {
+      gl.activeTexture(gl.TEXTURE0 + i)
+      gl.bindTexture(gl.TEXTURE_2D, null)
+    }
+  }
+  // Leaves first, depth alone, their edges torn. The costly shading then runs once a pixel even
+  // where a turning leaf covers another, and nothing of the desk or boards beneath is shaded.
+  function drawLeaves(leaves, pass) {
+    if (!leaves.length) return
+    gl.useProgram(cutProg.p)
+    gl.colorMask(false, false, false, false)
+    gl.bindVertexArray(pageVAO)
+    for (const [sheet, , , fold, lift] of leaves) {
+      sheetUniforms(cutProg.u, sheet, fold, lift)
+      gl.drawElements(gl.TRIANGLES, GX * GY * 6, gl.UNSIGNED_SHORT, 0)
+    }
+    gl.colorMask(true, true, true, true)
+    gl.depthFunc(gl.EQUAL)
+    gl.depthMask(false)
+    gl.useProgram(pass.p)
+    setLights(pass.u)
+    for (const [sheet, front, back, fold, lift] of leaves) drawSheet(pass.u, sheet, front, back, fold, lift)
+    gl.depthFunc(gl.LESS)
+    gl.depthMask(true)
+  }
+  const SOLIDS = { edges: [2, null], board: [1, leather], desk: [0, wood] }
+  function drawSolids(names, pass) {
+    gl.useProgram(pass.p)
+    setLights(pass.u)
+    for (const name of names) drawSolid(pass.u, name, ...SOLIDS[name])
   }
 
   function render() {
@@ -2346,35 +2531,24 @@ export function startBook(env) {
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.clearColor(0.03, 0.018, 0.01, 1)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-    // Leaves first, depth alone, their edges torn. The costly shading then runs once a pixel even
-    // where a turning leaf covers another, and nothing of the desk or boards beneath is shaded.
     const leaves = []
     for (const side of ['left', 'right']) {
       const sheet = sheets[side]
       if (folds[side] && f[side].base) leaves.push([sheet, f[side].base, null, null, -0.5])
       if (f[side].front) leaves.push([sheet, f[side].front, f[side].back, folds[side], 0])
     }
-    gl.useProgram(cutProg.p)
-    gl.colorMask(false, false, false, false)
-    gl.bindVertexArray(pageVAO)
-    for (const [sheet, , , fold, lift] of leaves) {
-      sheetUniforms(cutProg.u, sheet, fold, lift)
-      gl.drawElements(gl.TRIANGLES, GX * GY * 6, gl.UNSIGNED_SHORT, 0)
+    if (still && !compiling.length) {
+      const solids = [pieces, canvas.width, canvas.height, ...VP].join()
+      const steady = solids === lastSolids
+      lastSolids = solids
+      if (steady && paintStill(solids, leaves.filter(([, , , fold]) => !fold))) {
+        relight()
+        drawLeaves(leaves.filter(([, , , fold]) => fold), pageProg)
+        return
+      }
     }
-    gl.colorMask(true, true, true, true)
-    gl.depthFunc(gl.EQUAL)
-    gl.depthMask(false)
-    gl.useProgram(pageProg.p)
-    setLights(pageProg.u)
-    for (const [sheet, front, back, fold, lift] of leaves) drawSheet(sheet, front, back, fold, lift)
-    gl.depthFunc(gl.LESS)
-    gl.depthMask(true)
-    gl.useProgram(solidProg.p)
-    setLights(solidProg.u)
-    drawSolid('marker', 3, leather)
-    drawSolid('edges', 2, null)
-    drawSolid('board', 1, leather)
-    drawSolid('desk', 0, wood)
+    drawLeaves(leaves, pageProg)
+    drawSolids(['edges', 'board', 'desk'], solidProg)
   }
 
   // Wiring -----------------------------------------------------------------------------------
@@ -2576,7 +2750,6 @@ export function startBook(env) {
     }
     ++layoutId
     painting = turn = drag = selfNav = null
-    document.getElementById('chapter-rose')?.remove()
     env.cover?.loaded()
     clearTimeout(spriteTimer)
     delete root.dataset.turn
@@ -2614,7 +2787,6 @@ export function startBook(env) {
       pointer.inside = false
       pointer.hit = null
       candle.power = candle.tpower = 0
-      ribbonPull = 0
       view.zoom = view.tzoom = 1
       view.focus = view.tfocus = [0, 0]
       view.pitch = view.yaw = view.tyaw = view.tpitch = 0
@@ -2627,15 +2799,6 @@ export function startBook(env) {
     wake()
   })
   resize()
-  // Only the free corner drag on a desktop can expose an unprinted reverse.
-  if (!phone) prepare({ ops: [] }).then(() => {
-    // Unprinted reverses contain a flat ink/material value. The vellum and its
-    // fibres still come from the full surface maps in drawSheet().
-    const W = 32, H = Math.round((W * L.ph) / L.pw)
-    const empty = { ops: [], W, H, s: 1 }
-    blank = { verso: bake(empty, 'verso'), recto: bake(empty, 'recto') }
-    wake()
-  })
   onRender({ detail: { previous: -1, current: env.chapter() } }).catch(error => {
     console.warn('Could not paint the first opening', error)
     unlight()
@@ -2645,7 +2808,7 @@ export function startBook(env) {
   Promise.allSettled(allMaterials.map(t => t.ready)).then(() => {
     if (!lost && allMaterials.some(t => !t.loaded && !t.sharp)) unlight()
   })
-  window.__codex = { get open() { return open }, gl, sheets, L, pointer, view, leafFit, leafView, get ribbonPull() { return ribbonPull }, get turn() { return turn },
+  window.__codex = { get open() { return open }, gl, sheets, L, pointer, view, leafFit, leafView, get turn() { return turn },
     get sharp() { return allMaterials.every((t) => t.sharp) } }
   return { active: true }
 }

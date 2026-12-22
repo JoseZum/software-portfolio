@@ -55,6 +55,9 @@ const unseal = (key, bytes) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: byte
 // A twentieth of a second of silence. iOS lets an element play only inside a touch, so it plays
 // this there while the song it waits for is fetched and opened, and may then play that song.
 const silence = 'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA' + 'gICA'.repeat(133)
+// Safari grants sound only to what a gesture itself creates and starts. Elsewhere a page may prepare
+// its sound beforehand, and should: opening it holds a Windows desktop for up to a second.
+export const apple = !!navigator.audioSession || /iP(hone|ad|od)/.test(navigator.userAgent)
 // The events an iPhone accepts as asking for sound: a finger lifting off the glass, a click or a
 // key, and a mouse button as it goes down. pointerup is not among them there.
 export function onGesture(listener) {
@@ -158,7 +161,8 @@ export function createMusic(t) {
   // Readers see nothing of the songbook; the Sound button silences the music with the pages.
   function greet() {
     if (!songs || word) return
-    return openSong(songs[0]).then(() => { if (granted && !hushed && !word && idle()) play() }).catch(()=>{})
+    if (!apple) hear()
+    return Promise.all(songs.slice(0, 2).map(openSong)).then(() => { if (granted && !hushed && !word && idle()) play() }).catch(()=>{})
   }
   // Browsers grant sound at the first gesture and no sooner, and readers open the book with one,
   // often before the songbook has arrived. That gesture starts the element on silence, so the
@@ -170,7 +174,7 @@ export function createMusic(t) {
       if (e.target.closest?.('#sound, #songbook')) return
       if (!granted) {
         granted = true
-        hear()
+        if (apple || songs) hear()
         mix?.resume()
         if (!audio.src) { audio.src = silence; audio.play().catch(()=>{}) }
       }
@@ -385,7 +389,7 @@ export function createMusic(t) {
     })
     if (crypto.subtle) {
       listen()
-      // The cover waits for the first song too (binding.js), so it sounds the moment the book opens.
+      // The cover waits for the first two songs too (binding.js), so nothing is left to fetch as it opens.
       document.documentElement.songbook = steward().then(admit).then(heard => heard && greet()).catch(() => {})
     }
   }
