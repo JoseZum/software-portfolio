@@ -8,8 +8,10 @@ html[data-lit] { background-image: none; }
 [data-bound]:not([data-lit],[data-flowing]) :is(.vellum,.grain) { display: none; }
 #front-cover { display: none; }
 [data-bound] #front-cover {
-  --day: 7.6s;
-  --revolution: var(--day) var(--offset, 0s) var(--turns, infinite) both;
+  --day: 11s;
+  /* The play opens at midnight, out of the dark of the first engraving. */
+  --offset: calc(var(--day) * -.5);
+  --revolution: var(--day) var(--offset) var(--turns, infinite) both;
   --w: min(86vw, 64svh, 900px);
   --unit: calc(var(--w) / 100);
   --ease: cubic-bezier(.2,.72,.28,1);
@@ -227,8 +229,12 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
   color: #debc80;
   font: italic clamp(16px,4.65 * var(--unit),2.75svh)/1.3 Fell, Georgia, serif;
   left: 50%;
-  top: calc(50% + var(--w) * .58);
+  top: calc(50% + var(--w) * .56);
   width: calc(.73 * var(--w));
+  padding: .42em 0 .85em;
+  border-radius: 9em;
+  background: #0b2a31;
+  box-shadow: inset 0 0 0 1px #0b2a31, inset 0 0 0 2px #c9a25a, 0 .2em .7em #08020766;
   transform: translateX(-50%);
   opacity: 0;
 }
@@ -270,18 +276,36 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
 
 /* The black sheet covers the whole stage, including the margins of the dial. */
 .hours-horizon, .hours-night, .hours-twinkle, .hours-threads { inset: 0; }
-.hours-horizon {
-  background: radial-gradient(ellipse closest-side at 50% 53%, #ffcd74 0, #a35529 56%, #572c21 77%, transparent 134%);
-  opacity: .58;
-  transition: opacity 1.45s;
+/* The whole day is painted on one long cloth (tools/sky.py) that never stops sliding west behind the
+   clock, so every colour passes through all those between. A twelfth of the day shows at a time. */
+.hours-horizon { transition: opacity 1.45s; }
+.hours-cloth {
+  position: absolute;
+  /* The outermost texels fade at the edge of the enlarged print. Keep them out of the window. */
+  top: -2%;
+  left: 0;
+  width: 1300%;
+  max-width: none;
+  height: 104%;
+  pointer-events: none;
+  animation: hours-cloth var(--revolution) linear;
 }
-[data-morning] .hours-horizon { opacity: 1; }
+.hours-stars .hours-cloth { height: 86%; }
+/* The light of the sun follows it across the sheet and is put out for the night. */
+.hours-horizon::after {
+  content: '';
+  position: absolute;
+  inset: -24% -8% -8%;
+  background: radial-gradient(closest-side, #ffe7a6, #ffd58480 38%, #ffcf7a24 72%, transparent);
+  animation: hours-light var(--revolution) linear;
+}
 [data-bound=board] .hours-horizon { opacity: 0; transition-duration: 1.1s; }
 .hours-night {
-  background: radial-gradient(ellipse closest-side, #163051, #080e1c 75%, #030409 138%);
+  background: url(art/hours-firmament.svg) 38% 14% / 324px 486px,
+    radial-gradient(ellipse closest-side, #1d4270a6, transparent);
 }
-/* A faded group of several moving layers is composed offscreen on every frame, at the size of the
-   whole desk. Each field of stars fades by itself instead, and holds a single twinkling layer. */
+/* Every field of stars is one more sheet of the whole screen to blend. One lies still on the night
+   and this one twinkles. It fades by itself: a faded group of moving layers is composed offscreen. */
 .hours-twinkle::before {
   content: '';
   position: absolute;
@@ -289,15 +313,10 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
   background: url(art/hours-firmament.svg) center / 510px 765px;
   animation: hours-twinkle 3.2s ease-in-out alternate infinite;
 }
-.hours-twinkle + .hours-twinkle::before {
-  background-size: 324px 486px;
-  background-position: 38% 14%;
-  animation-duration: 2.45s;
-  animation-direction: alternate-reverse;
-}
 @keyframes hours-twinkle { from { opacity: .39; } to { opacity: 1; } }
 .hours-threads { transition: opacity .85s, translate 1.7s cubic-bezier(.6,0,.9,.5); }
-[data-morning] .hours-threads { opacity: 0; translate: 0 -40%; }
+[data-bound=board] .hours-threads { opacity: 0; translate: 0 -40%; }
+[data-signet] .hours-threads.mists { display: none; }
 .hours-threads span {
   --fall: 36%;
   top: -4%;
@@ -307,11 +326,15 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
   transform-origin: 50% 0;
   --fall-at: 0s;
   --sway: 5.4s;
-  animation: hours-threads 2.9s var(--fall-at) both, hours-sway var(--sway) calc(var(--fall-at) + 2.9s) ease-in-out infinite;
+  /* The scene changes on the fly bar: at dawn the stars go up and the clouds come down.
+     Each thread lags by a share of the day, so a shorter last day never makes it jump. */
+  --lag: 0;
+  animation: hours-threads 2.9s var(--fall-at) both, hours-sway var(--sway) calc(var(--fall-at) + 2.9s) ease-in-out infinite,
+    hours-fly-night var(--day) calc(var(--offset) + var(--day) * var(--lag)) var(--turns, infinite) ease-in-out both;
 }
-.hours-threads span:nth-child(2) { --fall: 24%; left: 24%; width: calc(var(--w) * .049); --fall-at: .23s; --sway: 3.8s; }
-.hours-threads span:nth-child(3) { --fall: 30%; left: 76%; width: calc(var(--w) * .08); --fall-at: .09s; --sway: 4.5s; }
-.hours-threads span:nth-child(4) { --fall: 43%; left: 86%; width: calc(var(--w) * .055); --fall-at: .36s; --sway: 6.1s; }
+.hours-threads span:nth-child(2) { --fall: 24%; left: 24%; width: calc(var(--w) * .049); --fall-at: .23s; --sway: 3.8s; --lag: .02; }
+.hours-threads span:nth-child(3) { --fall: 30%; left: 76%; width: calc(var(--w) * .08); --fall-at: .09s; --sway: 4.5s; --lag: .01; }
+.hours-threads span:nth-child(4) { --fall: 43%; left: 86%; width: calc(var(--w) * .055); --fall-at: .36s; --sway: 6.1s; --lag: .03; }
 /* Folded gold stars are part of the first response, even offline. */
 .hours-threads span::after {
   content: '';
@@ -332,8 +355,19 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
   transform: translateX(-50%);
   background: linear-gradient(transparent, #c79547d9);
 }
+.hours-threads.mists span { animation-name: none, hours-sway, hours-fly-day; --print: url(art/hours-mist-0.webp); width: calc(var(--w) * .46 * var(--mist, 1)); left: 5%; }
+.hours-threads.mists span:nth-child(2) { --print: url(art/hours-mist-1.webp); width: calc(var(--w) * .33 * var(--mist, 1)); left: 21%; }
+.hours-threads.mists span:nth-child(3) { --print: url(art/hours-mist-1.webp); width: calc(var(--w) * .37 * var(--mist, 1)); left: auto; right: 20%; }
+.hours-threads.mists span:nth-child(4) { width: calc(var(--w) * .5 * var(--mist, 1)); left: auto; right: 4%; }
+.hours-threads.mists span::after {
+  aspect-ratio: 332/190;
+  clip-path: none;
+  background: var(--print) center / contain no-repeat;
+  filter: brightness(1.25) saturate(.8) contrast(1.06) brightness(.94) var(--drop);
+}
+.hours-threads.mists span::before { background: linear-gradient(transparent, #ecca86 70%); bottom: 12%; }
 @media (max-aspect-ratio: 11/10) {
-  .hours-threads { bottom: 34%; }
+  .hours-threads { bottom: 34%; --mist: .74; }
 }
 @keyframes hours-threads {
   0% { transform: translateY(-103%) rotate(9deg); }
@@ -346,6 +380,21 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
 @keyframes hours-sway {
   25% { rotate: 2deg; }
   75% { rotate: -2deg; }
+}
+
+@keyframes hours-fly-day {
+  0%, 11% { translate: 0; }
+  23%, 77% { translate: 0 -135%; }
+  88% { translate: 0 5%; }
+  93% { translate: 0 -2%; }
+  97%, 100% { translate: 0; }
+}
+@keyframes hours-fly-night {
+  0%, 22%, 100% { translate: 0 -135%; }
+  34% { translate: 0 6%; }
+  39% { translate: 0 -2%; }
+  44%, 68% { translate: 0; }
+  80% { translate: 0 -135%; }
 }
 
 /* At (540,655) the paper clock settles over the brass impression of its sun. */
@@ -383,7 +432,7 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
 @keyframes hours-orbit { to { transform: translateZ(0) rotate(1turn); } }
 .hours-drum { transition: opacity .46s; }
 .hours-sky { transition: opacity .65s .2s; }
-:is([data-bound=dusk],[data-signet]) :is(.hours-drum,.hours-sky,.hours-horizon,.hours-night,.hours-twinkle) { opacity: 0; }
+:is([data-bound=dusk],[data-signet]) :is(.hours-drum,.hours-sky,.hours-horizon) { opacity: 0; }
 html:not([data-bound=dusk],[data-signet]) #front-cover .hours-signet { opacity: 0; }
 html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: none; will-change: auto; }
 .hours-clock::before {
@@ -398,7 +447,7 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   border-radius: 50%;
   overflow: hidden;
   isolation: isolate;
-  background: #0e2743 url(art/hours-azurite.webp) center / cover;
+  background: #0e2743;
 }
 .hours-sky::after {
   content: '';
@@ -407,30 +456,31 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   border-radius: 50%;
   box-shadow: inset 0 var(--unit) calc(3 * var(--unit)) #0b0507c9, inset 0 0 var(--unit) #0b050788;
 }
-.hours-stars {
-  inset: 0;
-  background: radial-gradient(ellipse 70% 59% at 38% 57%, #fff3c2 4%, #fda843eb 32%, #ce57377a 62%, transparent 96%);
-}
+.hours-stars { inset: 0; }
 .hours-stars span {
   inset: 0;
-  background: url(art/hours-firmament.svg) center 19% / 77% auto,
-    radial-gradient(circle at 51% 27%, #5b799c 0, #152340 23%, #020510ed 51%, #010206 72%);
-}
-.hours-stars::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 72% 69% at 40% 44%, #fff6bb 1%, #ffcf68d9 38%, #f6d2a258 68%, transparent 99%);
-  opacity: 0;
-  animation: hours-daylight var(--revolution) ease-in-out;
+  background: url(art/hours-firmament.svg) center 19% / 77% auto;
 }
 /* One turn of the numerals is a solar day. XII is noon and VI is midnight. */
 .hours-drum { inset: 0; }
 .hours-wheel {
   inset: 0;
   background: url(art/hours-wheel.webp) center / contain;
-  animation: hours-wheel var(--revolution) linear;
 }
+/* Sun and moon are pinned to opposite ends of one paper disc behind the town. It is geared to the
+   numerals: the sun rises on the left, stands under XII at noon and sets on the right. */
+.hours-disc { inset: 0; transform-origin: 50% 75%; }
+.hours-wheel, .hours-disc { animation: hours-wheel var(--revolution) linear; }
+/* Each one carries its own light, and is put out while it passes under the town. */
+.hours-sun::before, .hours-moon::before {
+  content: '';
+  position: absolute;
+  inset: -55%;
+  background: radial-gradient(closest-side, #ffefb8 38%, #ffdc8a99 58%, transparent);
+}
+.hours-moon::before { inset: -45% -90%; background: radial-gradient(closest-side, #86abd980, #4d74ad4d 50%, transparent); }
+.hours-sun { animation: hours-sunlight var(--revolution) linear; }
+.hours-moon { animation: hours-darkness var(--revolution) linear; }
 .hour-charm {
   width: 8%; height: 45%;
   left: 14%; top: -10%;
@@ -451,28 +501,27 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
 .hours-sun {
   width: 44%; left: 28%; top: 13%;
   aspect-ratio: 332/342;
-  animation: hours-rise var(--revolution) ease-in-out;
 }
 .hours-sun span {
   inset: -23%;
   background: url(art/hours-rays.webp) center / contain no-repeat;
   animation: hours-travel 32s linear infinite;
 }
-.hours-sun::after {
+.hours-sun::after, .hours-moon::after {
   content: '';
   position: absolute;
   inset: 0;
   background: url(art/hours-sol.webp) center / contain no-repeat;
   filter: var(--drop);
 }
+.hours-moon::after { background-image: url(art/hours-luna.webp); }
 .hours-moon {
   width: 26%;
-  left: 40%;
+  left: 37%;
   top: 8%;
   aspect-ratio: 164/250;
-  background: url(art/hours-luna.webp) center / contain no-repeat;
-  filter: drop-shadow(0 0 calc(1.6 * var(--unit)) #a4c6ec99);
-  animation: hours-wane var(--revolution) ease-in-out;
+  transform-origin: 50% 169%;
+  transform: rotate(180deg);
 }
 .hours-cloud {
   width: 42%;
@@ -500,7 +549,7 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   top: 43.5%;
   left: -5%;
   --print: url(art/hours-city.webp);
-  animation: hours-town calc(var(--day) / 2) var(--ease) both;
+  animation: hours-town 3.8s var(--ease) both;
 }
 /* Each cutting and its shadow are one still layer. A second cold print fades in over it: never
    animate a colour filter over the city, or a shadow around a fading layer, on every frame. */
@@ -518,10 +567,18 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   background: url(art/hours-windows.svg) center / contain no-repeat;
   animation: hours-candles var(--revolution) ease-in-out;
 }
-.hours-night, .hours-twinkle, .hours-stars span, .hours-city span, .hours-cloud::after {
-  animation: hours-darkness var(--revolution) ease-in-out;
+/* The town stands against the light of the low sun. */
+.hours-sky::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(#7a264d00 40%, #7a264d8c 74%, #4b1c4dc4);
+  animation: hours-gilding var(--revolution) ease-in-out;
 }
-[data-bound=board] .hours-threads span { animation-play-state: running, paused; }
+.hours-night, .hours-twinkle, .hours-stars span { animation: hours-starlight var(--revolution) ease-in-out; }
+.hours-city span, .hours-cloud::after { animation: hours-darkness var(--revolution) ease-in-out; }
+[data-bound=board] .hours-threads span { animation-play-state: running, paused, paused; }
 [data-tooled] .hours-sun {
   translate: 0 31.5%;
   scale: 2.39;
@@ -542,17 +599,37 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   100% { transform: translate(0,0) scale(.511); opacity: 0; }
 }
 @keyframes hours-wheel { from { transform: rotate(0); } to { transform: rotate(1turn); } }
-@keyframes hours-daylight {
-  0%, 13%, 100% { opacity: 1; }
-  28%, 72% { opacity: 0; }
+@keyframes hours-cloth { from { transform: translateX(-92.3077%); } to { transform: translateX(0); } }
+@keyframes hours-light {
+  0%, 100% { transform: none; opacity: .5; }
+  12% { transform: translate(15%,5%); opacity: .6; }
+  21% { transform: translate(27%,17%); opacity: .8; }
+  33%, 49% { transform: translate(38%,32%); opacity: 0; }
+  50%, 67% { transform: translate(-38%,32%); opacity: 0; }
+  79% { transform: translate(-27%,17%); opacity: .7; }
+  88% { transform: translate(-15%,5%); opacity: .6; }
 }
+/* Dusk is long: the town cools for a fifth of the day before the first stars are out. */
 @keyframes hours-darkness {
-  0%, 16%, 88%, 100% { opacity: 0; }
-  40%, 65% { opacity: 1; }
+  0%, 16%, 84%, 100% { opacity: 0; }
+  36%, 64% { opacity: 1; }
+}
+@keyframes hours-starlight {
+  0%, 26%, 74%, 100% { opacity: 0; }
+  42%, 58% { opacity: 1; }
 }
 @keyframes hours-candles {
-  0%, 27%, 77%, 100% { opacity: 0; }
-  46%, 66% { opacity: 1; }
+  0%, 24%, 76%, 100% { opacity: 0; }
+  38%, 63% { opacity: 1; }
+}
+@keyframes hours-sunlight {
+  0%, 23%, 77%, 100% { opacity: 1; }
+  29%, 71% { opacity: 0; }
+}
+@keyframes hours-gilding {
+  0%, 7%, 37%, 65%, 93%, 100% { opacity: 0; }
+  21% { opacity: 1; }
+  78% { opacity: .6; }
 }
 @keyframes hours-swing {
   0%, 21%, 80%, 100% { transform: rotate(calc(var(--swing, 1) * 27deg)) translateY(-100%); }
@@ -561,25 +638,6 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   51% { transform: rotate(calc(var(--swing, 1) * -4deg)); }
   63% { transform: rotate(calc(var(--swing, 1) * 3deg)); }
   68% { transform: rotate(0); }
-}
-@keyframes hours-wane {
-  0%, 26%, 100% { opacity: 0; transform: translate(120%,150%) rotate(32deg); }
-  32% { opacity: 1; }
-  43% { transform: translate(8%,-4%) rotate(-6deg); }
-  50% { transform: none; }
-  63% { transform: translate(-6%,-5%) rotate(3deg); }
-  71% { opacity: 1; transform: translate(-54%,20%) rotate(-15deg); }
-  78% { opacity: 0; transform: translate(-120%,155%) rotate(-40deg); }
-}
-@keyframes hours-rise {
-  0%, 15% { transform: none; opacity: 1; }
-  23% { transform: translate(-34%,36%) rotate(-14deg); opacity: 1; }
-  31% { transform: translate(-91%,133%) rotate(-49deg); opacity: 0; }
-  73% { transform: translate(80%,132%) rotate(55deg); opacity: 0; }
-  80% { opacity: 1; }
-  92% { transform: translate(3%,-4%) rotate(-4deg); }
-  97% { transform: translate(-1%,1%) rotate(1deg); }
-  to { transform: none; opacity: 1; }
 }
 @keyframes hours-drift {
   from { transform: translate(calc(var(--in) * -.65), 19%) rotate(-8deg); }
@@ -592,9 +650,9 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   47% { transform: translateY(1.5%); }
   68%, to { transform: translateY(0); }
 }
-html:not([data-bound=dawn]) :is(.hours-sky *,.hours-wheel,.hours-night,.hours-twinkle),
-html:not([data-bound=dawn]) :is(.hours-stars,.hours-city,.hours-cloud)::after,
-html:not([data-bound=dawn]) .hours-twinkle::before {
+html:not([data-bound=dawn]) :is(.hours-sky *,.hours-wheel,.hours-cloth,.hours-night,.hours-twinkle),
+html:not([data-bound=dawn]) :is(.hours-horizon,.hours-city,.hours-cloud)::after,
+html:not([data-bound=dawn]) :is(.hours-twinkle,.hours-sky)::before {
   animation-play-state: paused;
 }
 /* The marginal hand points along the first swipe. The whole sheet underneath it

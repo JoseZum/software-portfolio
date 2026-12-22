@@ -63,7 +63,7 @@ test('An early swipe waits for the cutouts, the leather and both painted pages',
     await expect(front).not.toHaveAttribute('data-ready')
     await expect(page.locator('.hours-hide')).toHaveCSS('opacity','0')
     await expect(page.locator('#book')).toHaveJSProperty('inert',true)
-    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('#front-cover canvas')]
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('#front-cover .hours-seat canvas')]
       .every(c => c.width > 300 && c.height > c.width))).toBe(true)
     board()
     await page.waitForSelector('#reading-guide[data-show]')

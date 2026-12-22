@@ -23,7 +23,7 @@
           root.dataset.bound = 'dusk'
           try { if (localStorage.getItem('codexLang') === 'es') root.lang = 'es' } catch {}
           // Do not let the reader's fonts and scans jump ahead of the paper sky.
-          const cuts = ['star', 'wheel', 'azurite', 'luna', 'mist-0', 'mist-1', 'city', 'sol', 'rays']
+          const cuts = ['star', 'wheel', 'sky', 'luna', 'mist-0', 'mist-1', 'city', 'sol', 'rays']
           const cut = (name, priority, folder = 'art/') => {
             const img = new Image()
             img.fetchPriority = priority
@@ -111,8 +111,9 @@
     <div id="front-cover" hidden>
       <button id="open-book" type="button">
         <span class="hours-horizon" aria-hidden="true"></span>
-        <span class="hours-night" aria-hidden="true"></span><span class="hours-twinkle" aria-hidden="true"></span><span class="hours-twinkle" aria-hidden="true"></span>
+        <span class="hours-night" aria-hidden="true"></span><span class="hours-twinkle" aria-hidden="true"></span>
         <span class="hours-threads" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="hours-threads mists" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
         <span class="hours-seat">
           <span class="hours-pile" aria-hidden="true"><canvas class="recto-proof"></canvas></span>
           <span class="hours-hinge">
@@ -143,9 +144,8 @@
                 <span class="hours-sky">
                   <span class="hours-stars"><span></span></span>
                   <span class="hour-charm"></span><span class="hour-charm"></span><span class="hour-charm"></span>
-                  <span class="hours-moon"></span>
-                  <span class="hours-sun"><span></span></span>
                   <span class="hours-cloud west"></span><span class="hours-cloud east"></span>
+                  <span class="hours-disc"><span class="hours-moon"></span><span class="hours-sun"><span></span></span></span>
                   <span class="hours-city"><span></span></span>
                 </span>
                 <span class="hours-drum"><span class="hours-wheel"></span></span>
@@ -198,10 +198,24 @@
         front.dawn = Promise.all([root.sky, Promise.allSettled(entrance)]).then(([cuts]) => {
           if (!root.dataset.bound) return
           if (cuts.some(img => !img)) root.dataset.signet = ''
+          else {
+            // One cloth of the day hangs behind the town and another behind the whole sheet. Chrome repaints
+            // a large moving picture tile by tile but gives a canvas to the GPU whole. The iPhone does so with pictures.
+            const day = cuts.find(img => img.src.includes('hours-sky'))
+            for (const wall of front.querySelectorAll('.hours-stars, .hours-horizon')) {
+              let cloth = Object.assign(day.cloneNode(), { alt: '', decoding: 'sync' })
+              if (wall.matches('.hours-horizon') && !CSS.supports('-webkit-touch-callout', 'none')) {
+                cloth = Object.assign(document.createElement('canvas'), { width: day.width, height: day.height })
+                cloth.getContext('2d').drawImage(day, 0, 0)
+              }
+              cloth.className = 'hours-cloth'
+              wall.prepend(cloth)
+            }
+          }
           root.dataset.bound = 'dawn'
         })
         front.nightfall = front.dawn.then(async () => {
-          // The town settles on the first midnight. The dial keeps turning.
+          // The town settles before the first dawn. The dial keeps turning.
           const town = front.querySelector('.hours-city').getAnimations().find(a => a.animationName === 'hours-town')
           if (town) await town.finished.catch(() => {})
         })

@@ -54,11 +54,10 @@ export function bindCover(book, prepareEdition) {
     const wheel = find('.hours-wheel')
     const turn = () => wheel.getAnimations().find(a => a.animationName === 'hours-wheel')
     const phase = turn()?.effect.getComputedTiming()
-    // Daylight holds from 0 to 15%. If the sun is already high, dock now.
-    if (!phase || phase.progress <= .15) return
-    // Keep the exact angle under the pointer while fitting the remaining arc
-    // into at most three seconds. All paper layers share this one CSS clock.
-    const day = Math.min(phase.duration, 3000 / (1 - phase.progress))
+    if (!phase) return
+    // The clock docks at noon, with the sun upright over the brass one. Keep the exact angle
+    // while fitting the remaining arc into at most 4.5 seconds. Every paper layer shares this clock.
+    const day = Math.min(phase.duration, 4500 / (1 - phase.progress))
     cover.style.setProperty('--day', day + 'ms')
     cover.style.setProperty('--offset', (phase.localTime - phase.progress * day) + 'ms')
     cover.style.setProperty('--turns', '1')

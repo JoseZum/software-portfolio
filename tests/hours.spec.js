@@ -21,7 +21,7 @@ test('The closed book is an accessible button and its sky turns under reduced mo
   await page.goto('/')
   await expect(cover(page)).toHaveAccessibleName(/José Zumbado.*Open the book/)
   await expect(page.locator('#book')).toHaveJSProperty('inert',true)
-  await expect(page.locator('.hours-sun')).toHaveCSS('animation-name','hours-rise')
+  await expect(page.locator('.hours-disc')).toHaveCSS('animation-name','hours-wheel')
   // Two animations of transform on one element would both leave the compositor.
   expect(await page.evaluate(() => {
     const moved = document.getAnimations().map(a => [a.effect.target, a.effect.pseudoElement, a.effect.getKeyframes()])
@@ -30,6 +30,8 @@ test('The closed book is an accessible button and its sky turns under reduced mo
   })).toEqual([])
   await expect(page.locator('.hours-lining')).toHaveCSS('visibility','hidden')
   await expect(page.locator('#front-cover')).toHaveAttribute('data-ready','',{timeout:35000})
+  // The clock docks at noon, with the sun upright over the brass one.
+  expect(await page.locator('.hours-disc').evaluate(el => Math.abs(new DOMMatrix(getComputedStyle(el).transform).b))).toBeLessThan(.01)
   const result = await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
   expect(result.violations.map(v=>[v.id,v.nodes.map(n=>n.target)])).toEqual([])
   await page.keyboard.press('Tab')
@@ -48,13 +50,12 @@ test('The closed book is an accessible button and its sky turns under reduced mo
   await expect(page.locator('#instructions')).toBeHidden()
 })
 
-test('The two paper figures move separately. An early press opens the correct edition', async ({page})=>{
+test('Sun and moon ride the wheel of the hours. An early press opens the correct edition', async ({page})=>{
   await page.emulateMedia({reducedMotion:'no-preference'})
   await page.addInitScript(()=>localStorage.codexLang='es')
   await page.goto('/', {waitUntil:'domcontentloaded'})
   await expect(cover(page)).toHaveAccessibleName(/José Zumbado.*Abrir el libro/)
-  await expect(page.locator('.hours-sun')).toHaveCSS('animation-name','hours-rise')
-  await expect(page.locator('.hours-moon')).toHaveCSS('animation-name','hours-wane')
+  await expect(page.locator('.hours-disc')).toHaveCSS('animation-name','hours-wheel')
   await cover(page).click()
   await expect(page.locator('#front-cover')).toHaveAttribute('data-requested','')
   const animation = await page.locator('.hours-wheel').evaluate(el => {
