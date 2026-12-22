@@ -23,7 +23,7 @@ test('The o of the author’s name asks for the word, and only the word opens th
     route.fulfill({ json: { ...rule, key: body ? k.toString('hex') : undefined } })
   })
   await page.addInitScript(lateRanges)
-  await page.goto('/#index')
+  await page.goto('/?direct#index')
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'), null, { timeout: 30000 })
   const letter = (word, i) => page.evaluate(([word, i]) => {
     const node = [...document.querySelectorAll('#spread h1 span')].find((s) => s.textContent.startsWith(word)).firstChild
@@ -88,7 +88,7 @@ test('A reader who may hear the songbook hears it from the first touch, and Soun
   const spy = () => { window.played = []; const p = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function () { window.played.push(this.src.slice(0, 5)); return p.call(this) } }
   await page.addInitScript(spy)
-  await page.goto('/#author')
+  await page.goto('/?direct#author')
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'), null, { timeout: 30000 })
   await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'true')
   // The touch lands before the songbook has arrived.

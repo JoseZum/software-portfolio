@@ -634,7 +634,7 @@ test('Opening artwork keeps cutouts separate from live type, including offline c
     await page.evaluate(()=>Promise.all(Array.from(document.images,img=>img.decode())))
     await page.locator('.entry').first().click()
     await expect(page.locator('#book')).toHaveAttribute('data-chapter','author')
-    await page.locator('.bookmark').click()
+    await page.keyboard.press('Escape')
     await expect(page.locator(artwork)).toBeVisible()
     await page.locator('#transcribe').click()
     await expect(page.locator('h1')).toBeVisible()

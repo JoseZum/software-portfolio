@@ -16,9 +16,10 @@
           link.setAttribute('fetchpriority', priority)
           document.head.append(link)
         }
-        // Only the public front door has a closed binding. A chapter, the editor and an
-        // exported manuscript open directly to their leaves. Start cutting before the GL imports.
-        if (window.top === window && !location.hash && !root.hasAttribute('data-packed')) {
+        // The binding stays closed until every leaf is printed, on a chapter's own address too.
+        // The editor and an exported manuscript open directly to their leaves, as does ?direct,
+        // for the tests. Start cutting before the GL imports.
+        if (window.top === window && !root.hasAttribute('data-packed') && !/[?&]direct\b/.test(location.search)) {
           root.dataset.bound = 'dusk'
           try { if (localStorage.getItem('codexLang') === 'es') root.lang = 'es' } catch {}
           // Do not let the reader's fonts and scans jump ahead of the paper sky.
@@ -170,9 +171,7 @@
       (() => {
         const front = document.getElementById('front-cover')
         const root = document.documentElement
-        const direct = window.top === window && location.hash && !root.hasAttribute('data-packed') &&
-          (root.hasAttribute('data-phone') || matchMedia('(min-width: 931px)').matches)
-        if (!direct && !root.dataset.bound) return
+        if (!root.dataset.bound) return
         const spokes = front.querySelector('.hours-compass')
         spokes.innerHTML = Array.from({length: 12}, (_, i) => `
           <g transform="rotate(${i*30})">
@@ -181,18 +180,6 @@
             <path d="M0 -157 3 -151 0 -146 -3 -151Z" fill="currentColor"/>
             <circle cx="34" cy="-126" r="3.1"/>
           </g>`).join('')
-        // A chapter URL needs neither the paper images nor an extra tap. Show
-        // the inline engraving until the requested leaf is actually painted.
-        if (direct) {
-          const rose = front.querySelector('.hours-signet')
-          rose.id = 'chapter-rose'
-          rose.setAttribute('aria-hidden', 'true')
-          front.after(rose)
-          addEventListener('DOMContentLoaded', () => {
-            if (!document.querySelector('#book').dataset.reading) rose.remove()
-          }, {once:true})
-          return
-        }
         front.hidden = false
         // A tap before the module or the images arrive requests the opening once.
         // It never skips the play or exposes half of a progressive image.

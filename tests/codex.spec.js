@@ -24,7 +24,7 @@ test.afterEach(async ({ page }) => expect(errors.get(page)).toEqual([]))
 const leaf = (page, id) => expect(page.locator('#book')).toHaveAttribute('data-chapter', id)
 
 test('Illustrated index, keyboard, history and language', async ({ page }) => {
-  await page.goto('/#index')
+  await page.goto('/?direct#index')
   await expect(page.locator('#spread h1')).toHaveText('José Fabián Zumbado Ruiz')
   // The pages rustle from the start, and the reader can silence them.
   await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'true')
@@ -66,7 +66,7 @@ test('Illustrated index, keyboard, history and language', async ({ page }) => {
 })
 
 test('Author shields activate the three contact links with mouse or touch', async ({ page }, info) => {
-  await page.goto('/#author')
+  await page.goto('/?direct#author')
   const urls = [
     'https://github.com/JoseZum/',
     'https://www.linkedin.com/in/jos%C3%A9-fabi%C3%A1n-zumbado-ruiz-4ba737368/',
@@ -100,7 +100,7 @@ test('Author shields activate the three contact links with mouse or touch', asyn
 })
 
 test('Project deep links, charts and real transit calculations', async ({ page }) => {
-  await page.goto('/#projects/album')
+  await page.goto('/?direct#projects/album')
   // The page facing the list stays empty for now.
   await expect(page.locator('.recto .ink > :not(.number)')).toHaveCount(0)
   for (const work of ['tee', 'ufc', 'bank', 'morpho', 'album']) {
@@ -145,13 +145,13 @@ test('Project deep links, charts and real transit calculations', async ({ page }
   await expect(page.locator('#reading')).not.toHaveText('0.00%')
   await page.locator('#play').click()
   await expect(page.locator('#play')).toHaveText('Resume')
-  await page.locator('.bookmark').click()
+  await page.keyboard.press('Escape')
   await leaf(page, 'index')
 })
 
 test('Architecture fits a single leaf and each shield explains its route in both readings', async ({ page }) => {
   for (const [n, key] of [[3, 'tee'], [5, 'ufc']]) {
-    await page.goto('/#projects-folio-' + n)
+    await page.goto('/?direct#projects-folio-' + n)
     const chart = page.locator('.recto .mappa-' + key)
     await expect(page.locator('.verso .mappa')).toHaveCount(0)
     await expect(chart.locator('.mappa-ground')).toHaveJSProperty('complete', true)
@@ -193,7 +193,7 @@ test('Architecture fits a single leaf and each shield explains its route in both
 })
 
 test('The TEE plate preserves the facing page, the complete text and a way back', async ({ page }) => {
-  await page.goto('/#projects')
+  await page.goto('/?direct#projects')
   await page.locator('button[lang=es]').click()
   const detail = page.locator('.recto .ink')
   const facing = await detail.innerText()
@@ -211,7 +211,7 @@ test('The TEE plate preserves the facing page, the complete text and a way back'
 })
 
 test('UFC opens with a bilingual, legible tally and keeps its three project links', async ({page}) => {
-  await page.goto('/#projects/ufc')
+  await page.goto('/?direct#projects/ufc')
   const plate = page.locator('.verso .tournament-plate')
   await expect(plate.locator('.score-label')).toHaveText(['Winner', 'Method', 'Round', 'Perfect pick'])
   await expect(plate.locator('.score-points')).toHaveText(['I', '+ I', '+ I', 'III'])
@@ -231,7 +231,7 @@ test('UFC opens with a bilingual, legible tally and keeps its three project link
 })
 
 test('ExoMamba links the three miniatures, the astrolabe and the light reading', async ({ page }, info) => {
-  await page.goto('/#research')
+  await page.goto('/?direct#research')
   await leaf(page, 'research')
   await expect(page.locator('.exo-study h2')).toHaveText('ExoMamba')
   const story = page.getByRole('link', { name: 'Read story GitHub' })
@@ -279,7 +279,7 @@ test('ExoMamba links the three miniatures, the astrolabe and the light reading',
 })
 
 test('ExoMamba turns to the illustrated comparison and back inside Research', async ({page}) => {
-  await page.goto('/#research')
+  await page.goto('/?direct#research')
   await page.locator('.controls .next').click()
   await expect(page.locator('#book')).toHaveAttribute('data-opening','research-folio-3')
   await leaf(page,'research')
@@ -305,7 +305,7 @@ test('ExoMamba turns to the illustrated comparison and back inside Research', as
 })
 
 test('ExoMamba follows four TESS curves through training, test and errors', async ({page}, info) => {
-  await page.goto('/#research-folio-5')
+  await page.goto('/?direct#research-folio-5')
   const dialog = page.locator('#field-notes')
   const close = () => dialog.locator('form button').click()
   await expect(page.locator('.trial tbody td:last-child')).toHaveText(['1,103','236','237'])
@@ -360,7 +360,7 @@ test('Responsive page boundaries, legible text and local artwork', async ({ page
       width,
       height: width >= 931 ? Math.max(680, Math.round((width * 9) / 16)) : 844,
     })
-    await page.goto('/#index')
+    await page.goto('/?direct#index')
     for (const lang of ['en', 'es']) {
       await page.locator(`button[lang="${lang}"]`).click()
       for (const id of ['index', 'author', 'projects', 'research', 'armorial', 'languages']) {
@@ -390,7 +390,7 @@ test('Responsive page boundaries, legible text and local artwork', async ({ page
 
 test('Desktop turns can be interrupted and a mobile swipe goes forward', async ({ page }, testInfo) => {
   if (testInfo.project.name === 'phone') {
-    await page.goto('/#author')
+    await page.goto('/?direct#author')
     await page.evaluate(() => {
       const area = document.querySelector('#spread')
       for (const [name, x] of [
@@ -407,7 +407,7 @@ test('Desktop turns can be interrupted and a mobile swipe goes forward', async (
     return
   }
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.goto('/#index')
+  await page.goto('/?direct#index')
   // Wait for an actual first leaf before checking interruptions mid-turn.
   await page.waitForFunction(() => !window.__codex || document.documentElement.classList.contains('gl'))
   await page.keyboard.press('ArrowRight')
@@ -426,7 +426,7 @@ test('Desktop turns can be interrupted and a mobile swipe goes forward', async (
 
 test('Accessible controls and reading order', async ({ page }) => {
   for (const id of ['index', 'author', 'projects', 'research', 'armorial', 'languages']) {
-    await page.goto('/#' + id)
+    await page.goto('/?direct#' + id)
     await leaf(page, id)
     const result = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -448,10 +448,10 @@ test('An unavailable reader still exposes the original portfolio', async ({ page
 })
 
 test('Early navigation and transcription preserve the requested project', async ({ page }) => {
-  await page.goto('/#index')
+  await page.goto('/?direct#index')
   await page.keyboard.press('ArrowRight')
   await leaf(page, 'author')
-  await page.goto('/#projects/album')
+  await page.goto('/?direct#projects/album')
   const work = page.locator('.works a[aria-current=true] .work-name')
   await page.locator('#transcribe').click()
   await expect(page.locator('#book')).toHaveAttribute('data-reading', 'plain')
@@ -472,7 +472,7 @@ test('Early navigation and transcription preserve the requested project', async 
 test('Next turns the leaf at once, even when the system asks for reduced motion', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'phone', 'The mobile reader uses flowing pages')
   // The project runs with reducedMotion: 'reduce', as Windows does when its animations are off.
-  await page.goto('/#index')
+  await page.goto('/?direct#index')
   await page.waitForFunction(() => window.__codex?.open && document.documentElement.classList.contains('gl'))
   await page.locator('#tools .next').click()
   await expect(page.locator('html[data-turn="forward"]')).toHaveCount(1, { timeout: 1000 })
@@ -483,20 +483,19 @@ test('Next turns the leaf at once, even when the system asks for reduced motion'
 test('The mesh follows a drag, springs back, then turns and survives a narrow viewport', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'phone', 'The mobile reader uses flowing pages')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.goto('/#index')
+  await page.goto('/?direct#index')
   await page.waitForFunction(() => document.documentElement.classList.contains('gl'))
   const drag = async (x) => {
-    await page.mouse.move(1330, 720)
+    // A leaf can be taken only once what lies under it is printed.
+    await expect.poll(async () => { await page.mouse.move(1331, 720); await page.mouse.move(1330, 720)
+      return page.locator('#book').evaluate(book => book.style.cursor) }, { timeout: 15000 }).toBe('grab')
     await page.mouse.down()
     await page.mouse.move(x, 535)
     await page.waitForFunction(x => window.__codex.turn?.mode === 'drag' &&
       Math.abs(window.__codex.sheets.right.M[0] - (x - innerWidth/2)) < 80, x)
-    // The ribbon must clear the fold while held, even before the mouse is released.
-    if (x < 720) await page.waitForFunction(() => window.__codex.ribbonPull === 1)
-    else await page.waitForFunction(() => window.__codex.ribbonPull > .1)
     await page.waitForTimeout(145)
     await page.mouse.up()
-    await page.waitForFunction(() => !window.__codex.turn && window.__codex.ribbonPull === 0)
+    await page.waitForFunction(() => !window.__codex.turn)
   }
   await drag(1050)
   await leaf(page, 'index')
@@ -523,7 +522,7 @@ test('The still life gives the picture that lighting the whole view gives', asyn
       const get = WebGL2RenderingContext.prototype.getExtension
       WebGL2RenderingContext.prototype.getExtension = function (name) { return name === 'EXT_color_buffer_float' ? null : get.call(this, name) }
     })
-    await reader.goto('/#contents')
+    await reader.goto('/?direct#contents')
     await reader.waitForFunction(() => window.__codex?.open && window.__codex.sharp)
     await reader.mouse.move(420, 380)
     await reader.waitForTimeout(2500)

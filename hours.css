@@ -146,18 +146,6 @@ html[data-lit] { background-image: none; }
   border-radius: 0 0 2.7% 3.6% / 0 0 48% 59%;
   background: #4e2714 url(art/hours-edge.webp) center/100% 100%;
 }
-.hours-pile::after {
-  content: '';
-  position: absolute;
-  width: 6%;
-  height: 10%;
-  left: 26%;
-  bottom: -4.4%;
-  transform: rotate(8deg);
-  clip-path: polygon(0 0,100% 0,100% 100%,48% 73%,0 100%);
-  background: linear-gradient(#190301 0, transparent 65%), repeating-linear-gradient(60deg, #42030750 0 1px, transparent 2px 3px),
-    linear-gradient(90deg,#370006,#cc461d 7%,#800d09 11%,#a62410 87%,#c74b27 93%,#480202);
-}
 .hours-clasp {
   width: 17.4%;
   right: -1.4%;
@@ -398,15 +386,6 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
 :is([data-bound=dusk],[data-signet]) :is(.hours-drum,.hours-sky,.hours-horizon,.hours-night,.hours-twinkle) { opacity: 0; }
 html:not([data-bound=dusk],[data-signet]) #front-cover .hours-signet { opacity: 0; }
 html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: none; will-change: auto; }
-#chapter-rose {
-  position: fixed;
-  display: grid;
-  place-items: center;
-  border-radius: 0;
-  z-index: 121;
-  background: radial-gradient(ellipse closest-side,#102035,#080e1b 75%,#080911);
-}
-#chapter-rose .hours-dial { width: min(80vw,62svh); aspect-ratio: 1; }
 .hours-clock::before {
   content: '';
   position: absolute;

@@ -27,7 +27,7 @@ test('Materials whose decodes iOS cancels while the reader is away are decoded a
       return Promise.reject(new DOMException('The decode was cancelled.', 'EncodingError'))
     }
   })
-  await page.goto('/#author')
+  await page.goto('/?direct#author')
   await page.waitForFunction(() => window.__cancelled >= 8)
   await page.waitForTimeout(500)
   await page.evaluate(() => window.__show(false))
@@ -38,7 +38,7 @@ test('Materials whose decodes iOS cancels while the reader is away are decoded a
 
 test('A context iOS takes while the reader is away reopens the book where they were, once', async ({ page }) => {
   await page.addInitScript(away, false)
-  await page.goto('/#author')
+  await page.goto('/?direct#author')
   await lit(page)
   await page.evaluate(() => window.__show(true))
   await loseContext(page)

@@ -76,7 +76,7 @@ test('A link entered while the cover is closed goes straight to the requested op
   await expect(cover(page)).toBeHidden()
   await expect(page.locator('#book')).toHaveAttribute('data-opening','projects')
   await expect(page.locator('#instructions')).toBeHidden()
-  await page.goto('/#projects-folio-3', {waitUntil:'load'})
+  await page.goto('/?direct#projects-folio-3', {waitUntil:'load'})
   await page.reload()
   await expect(cover(page)).toBeHidden()
   await expect(page.locator('#book')).toHaveAttribute('data-opening','projects-folio-3')

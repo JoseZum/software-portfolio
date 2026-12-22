@@ -125,31 +125,6 @@ test('The very last miniature holds the sky and every printed opening turns offl
   expect(errors).toEqual([])
 })
 
-test('A chapter link keeps a single moving engraving until the desk is ready', async ({page}) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
-  let release
-  const held = new Promise(resolve => { release = resolve })
-  await page.route('**/art/phone/table.webp', async route => {
-    await held
-    await route.continue()
-  })
-  const dial = page.locator('#chapter-rose')
-  try {
-    await page.goto('/#projects', { waitUntil: 'domcontentloaded' })
-    await expect(dial).toBeVisible()
-    await expect(page.locator('#front-cover')).toBeHidden()
-    await expect(page.locator('[data-leaf="1"]')).toBeHidden()
-    expect(await dial.evaluate(el => el.getAnimations({subtree:true})
-      .map(a => a.effect.target.className))).toEqual(['hours-dial'])
-    await page.waitForFunction(() => window.__codex?.open)
-    await expect(dial).toBeVisible()
-  } finally { release() }
-  await page.waitForSelector('html[data-lit]')
-  await expect(dial).toHaveCount(0)
-  await expect(page.locator('[data-leaf="1"]')).toBeVisible()
-  await opening(page, 'projects')
-})
-
 test('The first swipe teaches itself and the desk arrows step between facing leaves', async ({page}) => {
   test.setTimeout(90000) // two whole visits, each with its sky
   await page.addInitScript(()=>localStorage.codexLang='es')
@@ -198,7 +173,7 @@ test('The second tap counts on the new spread even when its map is still arrivin
     await held
     await route.continue()
   })
-  await page.goto('/#projects', {waitUntil:'domcontentloaded'})
+  await page.goto('/?direct#projects', {waitUntil:'domcontentloaded'})
   await page.waitForSelector('html[data-lit]')
   const next = page.locator('[data-leaf="1"]')
   const prev = page.locator('[data-leaf="-1"]')
@@ -223,7 +198,7 @@ test('The second tap counts on the new spread even when its map is still arrivin
 test('A phone reads the lit book one leaf at a time, by swipe, tap, pinch and link', async ({ page }) => {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto('/#projects-folio-3')
+  await page.goto('/?direct#projects-folio-3')
   await page.waitForFunction(() => document.documentElement.classList.contains('gl'))
   expect(await page.evaluate(() => document.documentElement.hasAttribute('data-phone') && innerWidth > 930)).toBe(true)
   await still(page)
@@ -276,7 +251,7 @@ test('A phone reads the lit book one leaf at a time, by swipe, tap, pinch and li
 })
 
 test('Edge swipes, interrupted touches and links stay on the requested leaf', async ({ page }) => {
-  await page.goto('/#projects')
+  await page.goto('/?direct#projects')
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'))
   const cdp = await page.context().newCDPSession(page)
   const [w, h] = await page.evaluate(() => [innerWidth, innerHeight])
@@ -326,7 +301,7 @@ test('Edge swipes, interrupted touches and links stay on the requested leaf', as
 })
 
 test('Shields on a chart do not turn the page', async ({ page }) => {
-  await page.goto('/#projects-folio-5')
+  await page.goto('/?direct#projects-folio-5')
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'))
   await touch(page, [[[.85,.5],[.22,.5]]])
   await still(page, 4)
@@ -341,7 +316,7 @@ test('Shields on a chart do not turn the page', async ({ page }) => {
 
 // Only a real iPhone enlarges the text. Chrome for iOS asks for it on body, as here; the leaves keep their set size.
 test('The painted leaves keep their type size whatever text size the phone asks for', async ({ page }) => {
-  await page.goto('/#research')
+  await page.goto('/?direct#research')
   await page.evaluate(() => { document.body.style.webkitTextSizeAdjust = '130%' })
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'))
   // Chrome reports none as 100%.
@@ -352,7 +327,7 @@ test('The painted leaves keep their type size whatever text size the phone asks 
 // here, every word the painter measures must still land where it lands without it.
 test('Words and first letters keep their places when ranges read late, as on an iPhone', async ({ page }) => {
   await page.addInitScript(lateRanges)
-  await page.goto('/#author')
+  await page.goto('/?direct#author')
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'))
   const measure = (late) => page.evaluate(async (late) => {
     const { collect } = await import('/paint.js')
@@ -379,7 +354,7 @@ test('Words and first letters keep their places when ranges read late, as on an 
 })
 
 test('?flat keeps the flowing codex on a phone', async ({ page }) => {
-  await page.goto('/?flat#projects')
+  await page.goto('/?flat&direct#projects')
   await expect(page.locator('#book')).toHaveAttribute('data-chapter', 'projects')
   expect(await page.evaluate(() => [document.documentElement.hasAttribute('data-phone'), innerWidth])).toEqual([false, 412])
   await page.waitForTimeout(500)
@@ -389,7 +364,7 @@ test('?flat keeps the flowing codex on a phone', async ({ page }) => {
 // A page zoom only stretches the painted frame and blurs it. The book's own pinch repaints the
 // leaves sharper, so the page refuses every two-finger move (Safari ignores user-scalable=no).
 test('A pinch zooms the book, never the page', async ({ page }) => {
-  await page.goto('/#author')
+  await page.goto('/?direct#author')
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-lit'))
   expect(await page.locator('meta[name=viewport]').getAttribute('content')).toContain('user-scalable=no')
   await page.evaluate(() => {
