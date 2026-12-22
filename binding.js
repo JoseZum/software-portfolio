@@ -10,10 +10,11 @@ export function bindCover(book, prepareEdition) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const controller = new AbortController()
   const { signal } = controller
-  const nightfall = Promise.race([
-    cover.nightfall,
+  const act = part => Promise.race([
+    part,
     new Promise(resolve => signal.addEventListener('abort', resolve, {once:true})),
   ])
+  const dawn = act(cover.dawn), nightfall = act(cover.nightfall)
   const measure = find('#hours-measure')
   if (root.lang === 'es') measure.setAttribute('aria-label','Preparando el libro')
   let last = -1
@@ -126,7 +127,6 @@ export function bindCover(book, prepareEdition) {
     await ready
     if (signal.aborted) return
     opening = true
-    if (motion.matches) return finish()
     const animate = (el, frames, duration, delay = 0, easing = 'cubic-bezier(.4,0,.2,1)') =>
       el.animate(frames, { duration, delay, fill: 'forwards', easing })
     if (!root.hasAttribute('data-lit')) {
@@ -178,5 +178,5 @@ export function bindCover(book, prepareEdition) {
     cover.dataset.printed = count
     cover.dataset.total = total
   }
-  return { loaded, imprint, edition, signal, progress, nightfall }
+  return { loaded, imprint, edition, signal, progress, dawn, nightfall }
 }

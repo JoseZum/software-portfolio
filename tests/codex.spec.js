@@ -512,3 +512,39 @@ test('The mesh follows a drag, springs back, then turns and survives a narrow vi
   await expect(page.locator('#book')).toHaveAttribute('data-reading', 'plain')
   await leaf(page, 'author')
 })
+
+test('The still life gives the picture that lighting the whole view gives', async ({ page, context }, info) => {
+  test.skip(info.project.name === 'phone', 'Desktop only')
+  const shots = []
+  for (const whole of [false, true]) {
+    const reader = whole ? await context.newPage() : page
+    // Without float targets the book is lit whole on every frame.
+    if (whole) await reader.addInitScript(() => {
+      const get = WebGL2RenderingContext.prototype.getExtension
+      WebGL2RenderingContext.prototype.getExtension = function (name) { return name === 'EXT_color_buffer_float' ? null : get.call(this, name) }
+    })
+    await reader.goto('/#contents')
+    await reader.waitForFunction(() => window.__codex?.open && window.__codex.sharp)
+    await reader.mouse.move(420, 380)
+    await reader.waitForTimeout(2500)
+    shots.push((await reader.screenshot()).toString('base64'))
+  }
+  const [mean, far] = await page.evaluate(async (shots) => {
+    const [a, b] = await Promise.all(shots.map(async (shot) => {
+      const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + shot)).blob())
+      const c = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      c.drawImage(image, 0, 0)
+      return c.getImageData(0, 0, image.width, image.height).data
+    }))
+    let sum = 0, far = 0
+    for (let i = 0; i < a.length; i++) {
+      const d = Math.abs(a[i] - b[i])
+      sum += d
+      if (d > 24) far++
+    }
+    return [sum / a.length, far / a.length]
+  }, shots)
+  // Only the cut edges of the leaves differ: the still life smooths them.
+  expect(mean).toBeLessThan(.6)
+  expect(far).toBeLessThan(.01)
+})

@@ -110,7 +110,7 @@
     <div id="front-cover" hidden>
       <button id="open-book" type="button">
         <span class="hours-horizon" aria-hidden="true"></span>
-        <span class="hours-night" aria-hidden="true"></span>
+        <span class="hours-night" aria-hidden="true"></span><span class="hours-twinkle" aria-hidden="true"></span><span class="hours-twinkle" aria-hidden="true"></span>
         <span class="hours-threads" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
         <span class="hours-seat">
           <span class="hours-pile" aria-hidden="true"><canvas class="recto-proof"></canvas></span>
@@ -145,7 +145,7 @@
                   <span class="hours-moon"></span>
                   <span class="hours-sun"><span></span></span>
                   <span class="hours-cloud west"></span><span class="hours-cloud east"></span>
-                  <span class="hours-city"></span>
+                  <span class="hours-city"><span></span></span>
                 </span>
                 <span class="hours-drum"><span class="hours-wheel"></span></span>
               </span>
@@ -208,10 +208,12 @@
         })
         // Let the gold stars fall first. The inline engraving takes over on a slow connection.
         const entrance = front.querySelector('.hours-seat').getAnimations().map(a => a.finished)
-        front.nightfall = Promise.all([root.sky, Promise.allSettled(entrance)]).then(async ([cuts]) => {
+        front.dawn = Promise.all([root.sky, Promise.allSettled(entrance)]).then(([cuts]) => {
           if (!root.dataset.bound) return
           if (cuts.some(img => !img)) root.dataset.signet = ''
           root.dataset.bound = 'dawn'
+        })
+        front.nightfall = front.dawn.then(async () => {
           // The town settles on the first midnight. The dial keeps turning.
           const town = front.querySelector('.hours-city').getAnimations().find(a => a.animationName === 'hours-town')
           if (town) await town.finished.catch(() => {})

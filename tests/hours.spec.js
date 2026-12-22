@@ -16,13 +16,20 @@ test.beforeEach(async ({page}, info) => {
 })
 test.afterEach(async ({page}) => expect(failures.get(page)).toEqual([]))
 
-test('The closed book is an accessible button and reduced motion leaves the clock at rest', async ({page})=>{
+// The sky is the page's one waiting sign, so it turns for every reader, and in the compositor alone.
+test('The closed book is an accessible button and its sky turns under reduced motion too', async ({page})=>{
   await page.goto('/')
   await expect(cover(page)).toHaveAccessibleName(/José Zumbado.*Open the book/)
   await expect(page.locator('#book')).toHaveJSProperty('inert',true)
-  await expect(page.locator('.hours-clock')).toHaveCSS('animation-name','none')
+  await expect(page.locator('.hours-sun')).toHaveCSS('animation-name','hours-rise')
+  // Two animations of transform on one element would both leave the compositor.
+  expect(await page.evaluate(() => {
+    const moved = document.getAnimations().map(a => [a.effect.target, a.effect.pseudoElement, a.effect.getKeyframes()])
+      .filter(([,, frames]) => frames.some(f => f.transform)).map(([el, pseudo]) => el.className + (pseudo || '') + [...el.parentNode.children].indexOf(el))
+    return moved.filter((name, i) => moved.indexOf(name) !== i)
+  })).toEqual([])
   await expect(page.locator('.hours-lining')).toHaveCSS('visibility','hidden')
-  await expect(page.locator('#front-cover')).toHaveAttribute('data-ready','',{timeout:15000})
+  await expect(page.locator('#front-cover')).toHaveAttribute('data-ready','',{timeout:35000})
   const result = await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
   expect(result.violations.map(v=>[v.id,v.nodes.map(n=>n.target)])).toEqual([])
   await page.keyboard.press('Tab')

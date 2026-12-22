@@ -21,6 +21,7 @@ const camera = (page) => page.evaluate(() => {
 })
 // The camera has taken up the framing its mode asks for, and stopped there.
 const still = (page, chapter = null) => page.waitForFunction((chapter) => {
+  if (!window.__codex) return false // the sky has its first act before WebGL starts
   const { view, turn, leafFit, leafView, open } = window.__codex
   // Two consecutive right leaves share a camera pose while the destination is still painting.
   if (chapter !== null && open?.chapter !== chapter) return false
@@ -150,6 +151,7 @@ test('A chapter link keeps a single moving engraving until the desk is ready', a
 })
 
 test('The first swipe teaches itself and the desk arrows step between facing leaves', async ({page}) => {
+  test.setTimeout(90000) // two whole visits, each with its sky
   await page.addInitScript(()=>localStorage.codexLang='es')
   await page.goto('/')
   await page.locator('#open-book').tap()
@@ -182,6 +184,7 @@ test('The first swipe teaches itself and the desk arrows step between facing lea
   await opening(page,'author')
   await page.goto('/')
   await page.locator('#open-book').tap()
+  await expect(page.locator('#front-cover')).toHaveCount(0, { timeout: 30000 })
   await still(page,0)
   await expect(help).toBeHidden()
   await expect(page.locator('#guide-toggle')).toBeVisible()

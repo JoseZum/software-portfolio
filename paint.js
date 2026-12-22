@@ -29,7 +29,10 @@ const miniatures = []
 async function decodeMiniature(entry) {
   const { img } = entry
   if (img.naturalWidth * img.naturalHeight < 400000) return
-  entry.picture = await createImageBitmap(img)
+  // Chrome decodes an <img> again on the page's own thread for every band it is drawn in, and a
+  // file handed over whole on another thread, once.
+  entry.picture = await createImageBitmap(document.documentElement.hasAttribute('data-phone') ? img :
+    await (await fetch(img.src, { cache: 'force-cache' })).blob())
   miniatures.push(entry)
   if (miniatures.length > 6) {
     const oldest = miniatures.shift()
@@ -54,7 +57,7 @@ function load(src, mask, source) {
   const img = source || new Image()
   if (!source) img.src = asset(src)
   const entry = {img, picture:img, ready:img.decode().catch(() => {})}
-  if (!mask && img.src.endsWith('.webp') && document.documentElement.hasAttribute('data-phone') && window.createImageBitmap) {
+  if (!mask && img.src.endsWith('.webp') && window.createImageBitmap) {
     // Reuse the same decode across colour, relief and the GPU upload.
     entry.ready = entry.ready.then(() => decodeMiniature(entry)).catch(() => {})
   }
@@ -100,16 +103,23 @@ function relief(entry) {
   if (!entry.relief) for (const steps = reliefSteps(entry); !steps.next().done;);
   return entry.relief
 }
+// Most pictures are done in a millisecond or two, and a timer costs four: pause for work, not for each.
+let rested = 0
 async function reliefSoon(entry) {
-  for (const steps = reliefSteps(entry); !entry.relief && !steps.next().done;) await breath()
+  for (const steps = reliefSteps(entry); !entry.relief && !steps.next().done;) {
+    if (performance.now() - rested < 8) continue
+    await breath()
+    rested = performance.now()
+  }
 }
 const reliefSteps = (entry) => (entry.steps ??= computeRelief(entry))
 function* computeRelief(entry) {
   const gilded = GILDED.test(entry.img.src)
   const { img } = entry
-  // Keep the original miniature in colour. Its relief only needs to resolve the surface grain.
+  // Keep the original miniature in colour. Its relief only needs to resolve the surface grain,
+  // and never more than the leaf shows of it.
   const limit = document.documentElement.hasAttribute('data-phone') ?
-    (img.src.endsWith('.svg') ? 320 : 768) : 1840
+    (img.src.endsWith('.svg') ? 320 : 768) : Math.min(1840, entry.shown || 1840)
   const scale = Math.min(1, limit / Math.max(img.naturalWidth, img.naturalHeight))
   const w = Math.max(1, Math.round(img.naturalWidth * scale))
   const h = Math.max(1, Math.round(img.naturalHeight * scale))
@@ -119,7 +129,9 @@ function* computeRelief(entry) {
   const px = src.getImageData(0, 0, w, h).data
   const height = new ImageData(w, h)
   const mat = new ImageData(w, h)
-  const heights = height.data, materials = mat.data
+  const heights = new Uint32Array(height.data.buffer), materials = new Uint32Array(mat.data.buffer)
+  // One opaque grey and its alpha, rounded as the canvas would.
+  const grey = (v, a) => (Math.min(255, a + .5) << 24) | ((v + .5) & 255) * 0x10101
   // About a quarter of a million pixels a band.
   const band = Math.max(1, Math.floor(250000 / w)) * w * 4
   for (let i = 0, next = band; i < px.length; i += 4) {
@@ -139,10 +151,8 @@ function* computeRelief(entry) {
       }
     }
     const lum = 0.3 * r + 0.59 * g + 0.11 * b
-    heights[i] = heights[i+1] = heights[i+2] = gold ? GOLD_H - 10 + 10 * (1 - lum) : 150 + 62 * a + 34 * (1 - lum) * a
-    heights[i+3] = 255 * Math.min(1, a * 1.4)
-    materials[i] = materials[i+1] = materials[i+2] = gold ? M_GOLD : M_PAINT
-    materials[i+3] = 255 * Math.min(1, a * 1.6)
+    heights[i >> 2] = grey(gold ? GOLD_H - 10 + 10 * (1 - lum) : 150 + 62 * a + 34 * (1 - lum) * a, 357 * a)
+    materials[i >> 2] = grey(gold ? M_GOLD : M_PAINT, 408 * a)
   }
   const toCanvas = (data) => {
     const c = surface(w, h)
@@ -484,6 +494,12 @@ export async function prepare(page) {
     if (op.k === 'img') {
       const existing = !globalThis.codexResources && op.el.naturalWidth && !op.el.dataset.mask ? op.el : null
       op.entry = load(op.src, op.el.dataset.mask, existing)
+      const shown = Math.ceil(Math.max(op.g.w, op.g.h))
+      if (shown > (op.entry.shown || 0) * 1.1) {
+        // Drawn larger than before (a sharper leaf, or a piece resized in the editor): work it out again.
+        if (op.entry.shown && !document.documentElement.hasAttribute('data-phone')) op.entry.relief = op.entry.steps = null
+        op.entry.shown = shown
+      }
       waits.push(op.entry.ready)
     } else if (op.k === 'svg') {
       const cached = svgs.get(op.el)
