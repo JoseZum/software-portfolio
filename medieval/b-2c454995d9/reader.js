@@ -99,8 +99,7 @@ function instruments(root) {
   return () => stops.forEach(stop => stop())
 }
 function toolsMarkup(chapter) {
-  return `<a class="bookmark" aria-label="${indexLabel()}" title="${indexLabel()}" href="#contents"><span>⚜</span></a>
-    <div class="language" role="group" aria-label="${t('Language', 'Idioma')}">
+  return `<div class="language" role="group" aria-label="${t('Language', 'Idioma')}">
        <button lang="en" aria-label="EN · English" aria-pressed="${lang === 'en'}">EN</button>
        <button lang="es" aria-label="ES · Español" aria-pressed="${lang === 'es'}">ES</button>
     </div>

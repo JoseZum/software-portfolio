@@ -551,27 +551,8 @@ h2 { font-size: 8.6cqw; }
   pointer-events: auto;
 }
 .language,
-.bookmark,
 .controls {
   position: absolute;
-}
-.bookmark {
-  top: -1.5cqw;
-  left: 44.6%;
-  width: 2.65cqw;
-  height: 9.7cqw;
-  display: block;
-  transform: rotate(-4deg);
-  filter: drop-shadow(.16cqw .26cqw .15cqw #210e02a0);
-}
-.bookmark span {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg,#200805,#6e1c0b 28%,#480903 85%,#320700),var(--leather);
-  background-blend-mode: screen, normal;
-  clip-path: polygon(0 0,95% 0,100% 97%,92% 99%,15% 95%,3% 100%);
-  color: transparent;
 }
 .language {
   top: 3.2%;
@@ -651,7 +632,7 @@ h2 { font-size: 8.6cqw; }
 /* The sky on the cover tells the reader the book is being prepared, and lifting the board is how it
    opens, so like a turning leaf they also play with reduced motion. Many Windows desktops ask for it. */
 @media (prefers-reduced-motion: reduce) {
-  :not(#front-cover, #front-cover *, #chapter-rose *),
+  :not(#front-cover, #front-cover *),
   :not(#front-cover, #front-cover *)::before,
   :not(#front-cover, #front-cover *)::after {
     transition: none !important;
@@ -674,9 +655,6 @@ h2 { font-size: 8.6cqw; }
 .systems .text .rubric { margin-left: 8cqw; }
 .systems.layout-left .text h2 { margin-left: 0; }
 @media (min-width: 931px) { .layout-left .text { left: 20.8%; } }
-.gl .bookmark { filter: none; }
-.gl .bookmark span { opacity: 0; }
-.gl .bookmark:focus-visible { outline: 2px solid var(--blue); }
 
 .text h2 {
   font-size: 8.35cqw;
@@ -1192,21 +1170,6 @@ html:not([data-design]) .shields a:is(:hover,:focus-visible) img { opacity: .8; 
   .number {
     font-size: 4.8cqw;
     bottom: 4cqw;
-  }
-  .bookmark {
-    top: -2cqw;
-    left: 31%;
-    height: 17cqw;
-    width: 6cqw;
-    transform: rotate(-4deg);
-  }
-  .bookmark span {
-    background:
-      repeating-linear-gradient(0deg, #1405012e 0 .22cqw, transparent .23cqw .47cqw),
-      linear-gradient(90deg,#280706,#6d170e 25%,#4b0807 80%,#2e0704),
-      var(--leather);
-    background-blend-mode: multiply, hard-light, normal;
-    box-shadow: inset .4cqw 0 #340800, inset .65cqw 0 #b38747, inset -.4cqw 0 #340800, inset -.65cqw 0 #b38747;
   }
   .language { right: 3.1cqw; top: 3cqw; gap: .8cqw; font-size: max(4cqw,15px); }
   .language button { min-width: max(10cqw,36px); min-height: 40px; }

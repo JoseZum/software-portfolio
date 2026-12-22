@@ -54,19 +54,18 @@ export function bindCover(book, prepareEdition) {
     const wheel = find('.hours-wheel')
     const turn = () => wheel.getAnimations().find(a => a.animationName === 'hours-wheel')
     const phase = turn()?.effect.getComputedTiming()
-    // Daylight holds from 0 to 15%. If the sun is already high, dock now.
-    if (!phase || phase.progress <= .15) return
-    // Keep the exact angle under the pointer while fitting the remaining arc
-    // into at most three seconds. All paper layers share this one CSS clock.
-    const day = Math.min(phase.duration, 3000 / (1 - phase.progress))
+    if (!phase) return
+    // The clock docks at noon, with the sun upright over the brass one. Keep the exact angle
+    // while fitting the remaining arc into at most 4.5 seconds. Every paper layer shares this clock.
+    const day = Math.min(phase.duration, 4500 / (1 - phase.progress))
     cover.style.setProperty('--day', day + 'ms')
     cover.style.setProperty('--offset', (phase.localTime - phase.progress * day) + 'ms')
     cover.style.setProperty('--turns', '1')
     const last = turn()
     if (last?.effect.getTiming().iterations === 1) await last.finished.catch(() => {})
   }
-  // A reader who may hear the songbook waits for its first song too, though never long.
-  const songbook = Promise.race([root.songbook, new Promise(resolve => setTimeout(resolve, 15000))])
+  // A reader who may hear the songbook waits for its first songs too, unless the network is stuck.
+  const songbook = Promise.race([root.songbook, new Promise(resolve => setTimeout(resolve, 60000))])
   // Keep cycling until every leaf is ready, even if that takes several days.
   const ready = Promise.all([root.binding, nightfall, painted, edition, songbook]).then(async ([binding]) => {
     if (signal.aborted) return

@@ -162,7 +162,7 @@ export function createMusic(t) {
   function greet() {
     if (!songs || word) return
     if (!apple) hear()
-    return openSong(songs[0]).then(() => { if (granted && !hushed && !word && idle()) play() }).catch(()=>{})
+    return Promise.all(songs.slice(0, 2).map(openSong)).then(() => { if (granted && !hushed && !word && idle()) play() }).catch(()=>{})
   }
   // Browsers grant sound at the first gesture and no sooner, and readers open the book with one,
   // often before the songbook has arrived. That gesture starts the element on silence, so the
@@ -389,7 +389,7 @@ export function createMusic(t) {
     })
     if (crypto.subtle) {
       listen()
-      // The cover waits for the first song too (binding.js), so it sounds the moment the book opens.
+      // The cover waits for the first two songs too (binding.js), so nothing is left to fetch as it opens.
       document.documentElement.songbook = steward().then(admit).then(heard => heard && greet()).catch(() => {})
     }
   }
