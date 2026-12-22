@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" /><base href="/medieval/b-bb2ba3d9a5/" />
+    <meta charset="utf-8" /><base href="/medieval/b-cce29d24e3/" />
     <!-- jose-zumbado.com serves the book at /medieval and drops trailing slashes. Restore the slash so relative URLs and #links resolve inside /medieval/. The published copy names its build folder in <base> (tools/publish.cjs). -->
     <script>if (location.pathname === '/medieval') history.replaceState(null, '', '/medieval/' + location.search + location.hash)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -770,10 +770,12 @@ h2 { font-size: 8.6cqw; }
   transform: translateX(-50%);
   color: var(--rubric);
 }
+/* The sky on the cover tells the reader the book is being prepared, and lifting the board is how it
+   opens, so like a turning leaf they also play with reduced motion. Many Windows desktops ask for it. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :not(#front-cover, #front-cover *, #chapter-rose *),
+  :not(#front-cover, #front-cover *)::before,
+  :not(#front-cover, #front-cover *)::after {
     transition: none !important;
     animation: none !important;
     scroll-behavior: auto !important;
@@ -2661,6 +2663,8 @@ html[data-lit] { background-image: none; }
   border-radius: 2.8% 3.4% 3.4% 2.8% / 2% 2.5% 2.5% 2%;
 }
 .hours-hinge { transform-origin: left center; transform-style: preserve-3d; }
+/* Until the board appears nothing in it has depth, and a 3D scene is composed apart on every frame. */
+[data-bound]:not([data-bound=board]) :is(.hours-seat,.hours-hinge,.hours-front) { transform-style: flat !important; }
 .hours-front, .hours-lining { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .hours-front { transform: translateZ(1px); }
 .hours-hide {
@@ -2854,12 +2858,9 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
   transition: left .42s ease-out;
 }
 .hours-amount { padding-left: .55em; font-variant-numeric: tabular-nums; }
-@media (prefers-reduced-motion: reduce) {
-  #hours-measure i::before, #hours-measure i::after { transition: none; }
-}
 
 /* The black sheet covers the whole stage, including the margins of the dial. */
-.hours-horizon, .hours-night, .hours-threads { inset: 0; }
+.hours-horizon, .hours-night, .hours-twinkle, .hours-threads { inset: 0; }
 .hours-horizon {
   background: radial-gradient(ellipse closest-side at 50% 53%, #ffcd74 0, #a35529 56%, #572c21 77%, transparent 134%);
   opacity: .58;
@@ -2870,14 +2871,16 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
 .hours-night {
   background: radial-gradient(ellipse closest-side, #163051, #080e1c 75%, #030409 138%);
 }
-.hours-night::before, .hours-night::after {
+/* A faded group of several moving layers is composed offscreen on every frame, at the size of the
+   whole desk. Each field of stars fades by itself instead, and holds a single twinkling layer. */
+.hours-twinkle::before {
   content: '';
   position: absolute;
   inset: 0;
   background: url(art/hours-firmament.svg) center / 510px 765px;
   animation: hours-twinkle 3.2s ease-in-out alternate infinite;
 }
-.hours-night::after {
+.hours-twinkle + .hours-twinkle::before {
   background-size: 324px 486px;
   background-position: 38% 14%;
   animation-duration: 2.45s;
@@ -2930,9 +2933,10 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
   80% { transform: rotate(-1.4deg); }
   100% { transform: rotate(0); }
 }
+/* On its own property: two animations of transform on one thread would both leave the compositor. */
 @keyframes hours-sway {
-  25% { transform: rotate(2deg); }
-  75% { transform: rotate(-2deg); }
+  25% { rotate: 2deg; }
+  75% { rotate: -2deg; }
 }
 
 /* At (540,655) the paper clock settles over the brass impression of its sun. */
@@ -2970,7 +2974,7 @@ html:not([data-bound=board]) :is(.hours-hide,.hours-pile,.hours-clasp,.hours-inv
 @keyframes hours-orbit { to { transform: translateZ(0) rotate(1turn); } }
 .hours-drum { transition: opacity .46s; }
 .hours-sky { transition: opacity .65s .2s; }
-:is([data-bound=dusk],[data-signet]) :is(.hours-drum,.hours-sky,.hours-horizon,.hours-night) { opacity: 0; }
+:is([data-bound=dusk],[data-signet]) :is(.hours-drum,.hours-sky,.hours-horizon,.hours-night,.hours-twinkle) { opacity: 0; }
 html:not([data-bound=dusk],[data-signet]) #front-cover .hours-signet { opacity: 0; }
 html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: none; will-change: auto; }
 #chapter-rose {
@@ -2982,9 +2986,6 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   background: radial-gradient(ellipse closest-side,#102035,#080e1b 75%,#080911);
 }
 #chapter-rose .hours-dial { width: min(80vw,62svh); aspect-ratio: 1; }
-@media (prefers-reduced-motion: reduce) {
-  #chapter-rose * { animation: none; }
-}
 .hours-clock::before {
   content: '';
   position: absolute;
@@ -3075,21 +3076,20 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
 }
 .hours-cloud {
   width: 42%;
-  filter: var(--drop);
   animation: hours-drift 3.7s both, hours-breeze 7s 3.7s ease-in-out infinite;
 }
 .hours-cloud.west {
   left: -15%;
   top: 32%;
   aspect-ratio: 332/194;
-  background: url(art/hours-mist-0.webp) center / contain;
+  --print: url(art/hours-mist-0.webp);
   --in: 70%;
 }
 .hours-cloud.east {
   right: -15%;
   top: 36%;
   aspect-ratio: 332/179;
-  background: url(art/hours-mist-1.webp) center / contain;
+  --print: url(art/hours-mist-1.webp);
   --in: -74%;
   animation-delay: .18s,3.88s;
   animation-duration: 3.7s,8.5s;
@@ -3099,26 +3099,26 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   aspect-ratio: 724/503;
   top: 43.5%;
   left: -5%;
-  background: url(art/hours-city.webp) center / contain;
-  filter: var(--drop);
+  --print: url(art/hours-city.webp);
   animation: hours-town calc(var(--day) / 2) var(--ease) both;
 }
-/* A second cold print of each cutting. Fade the print, never animate
-   a colour filter over the city on every frame. */
-.hours-city::before, .hours-city::after, .hours-cloud::before {
+/* Each cutting and its shadow are one still layer. A second cold print fades in over it: never
+   animate a colour filter over the city, or a shadow around a fading layer, on every frame. */
+.hours-city::before, .hours-city span, .hours-city::after, .hours-cloud::before, .hours-cloud::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: inherit;
+  background: var(--print) center / contain;
 }
-.hours-city::before, .hours-cloud::before {
+.hours-city::before, .hours-cloud::before { filter: var(--drop); }
+.hours-city span, .hours-cloud::after {
   filter: grayscale(1) sepia(1) hue-rotate(172deg) saturate(2.15) brightness(.52);
 }
 .hours-city::after {
   background: url(art/hours-windows.svg) center / contain no-repeat;
   animation: hours-candles var(--revolution) ease-in-out;
 }
-.hours-night, .hours-stars span, .hours-city::before, .hours-cloud::before {
+.hours-night, .hours-twinkle, .hours-stars span, .hours-city span, .hours-cloud::after {
   animation: hours-darkness var(--revolution) ease-in-out;
 }
 [data-bound=board] .hours-threads span { animation-play-state: running, paused; }
@@ -3192,20 +3192,11 @@ html:not([data-bound=dusk],[data-signet]) #front-cover .hours-dial { animation: 
   47% { transform: translateY(1.5%); }
   68%, to { transform: translateY(0); }
 }
-html:not([data-bound=dawn]) :is(.hours-sky *,.hours-wheel,.hours-night),
-html:not([data-bound=dawn]) :is(.hours-stars,.hours-city,.hours-night)::after,
-html:not([data-bound=dawn]) :is(.hours-city,.hours-cloud,.hours-night)::before {
+html:not([data-bound=dawn]) :is(.hours-sky *,.hours-wheel,.hours-night,.hours-twinkle),
+html:not([data-bound=dawn]) :is(.hours-stars,.hours-city,.hours-cloud)::after,
+html:not([data-bound=dawn]) .hours-twinkle::before {
   animation-play-state: paused;
 }
-@media (prefers-reduced-motion: reduce) {
-  .hours-threads, .hours-moon, .hour-charm, .hours-night, .hours-stars span,
-  .hours-city::after, .hours-city::before, .hours-cloud::before { visibility: hidden; }
-  #front-cover::after, #front-cover *, #front-cover *::before, #front-cover *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
 /* The marginal hand points along the first swipe. The whole sheet underneath it
    accepts gestures. Only the three controls take pointer events. */
 #reading-guide {
@@ -3417,7 +3408,7 @@ html:not([data-bound=dawn]) :is(.hours-city,.hours-cloud,.hours-night)::before {
     <div id="front-cover" hidden>
       <button id="open-book" type="button">
         <span class="hours-horizon" aria-hidden="true"></span>
-        <span class="hours-night" aria-hidden="true"></span>
+        <span class="hours-night" aria-hidden="true"></span><span class="hours-twinkle" aria-hidden="true"></span><span class="hours-twinkle" aria-hidden="true"></span>
         <span class="hours-threads" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
         <span class="hours-seat">
           <span class="hours-pile" aria-hidden="true"><canvas class="recto-proof"></canvas></span>
@@ -3452,7 +3443,7 @@ html:not([data-bound=dawn]) :is(.hours-city,.hours-cloud,.hours-night)::before {
                   <span class="hours-moon"></span>
                   <span class="hours-sun"><span></span></span>
                   <span class="hours-cloud west"></span><span class="hours-cloud east"></span>
-                  <span class="hours-city"></span>
+                  <span class="hours-city"><span></span></span>
                 </span>
                 <span class="hours-drum"><span class="hours-wheel"></span></span>
               </span>
@@ -3515,10 +3506,12 @@ html:not([data-bound=dawn]) :is(.hours-city,.hours-cloud,.hours-night)::before {
         })
         // Let the gold stars fall first. The inline engraving takes over on a slow connection.
         const entrance = front.querySelector('.hours-seat').getAnimations().map(a => a.finished)
-        front.nightfall = Promise.all([root.sky, Promise.allSettled(entrance)]).then(async ([cuts]) => {
+        front.dawn = Promise.all([root.sky, Promise.allSettled(entrance)]).then(([cuts]) => {
           if (!root.dataset.bound) return
           if (cuts.some(img => !img)) root.dataset.signet = ''
           root.dataset.bound = 'dawn'
+        })
+        front.nightfall = front.dawn.then(async () => {
           // The town settles on the first midnight. The dial keeps turning.
           const town = front.querySelector('.hours-city').getAnimations().find(a => a.animationName === 'hours-town')
           if (town) await town.finished.catch(() => {})

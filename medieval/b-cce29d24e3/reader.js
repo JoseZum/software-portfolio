@@ -11,7 +11,7 @@ import { endTurn, single, turn } from './turn.js'
 import { flatten, startBook } from './book3d.js'
 import { bindCover } from './binding.js'
 import { readingGuide } from './guide.js'
-import { createMusic, onGesture } from './music.js'
+import { apple, createMusic, onGesture } from './music.js'
 import { faces, restoreRuns, runsFor } from './lettering.js'
 
 const book = document.querySelector('#book')
@@ -32,9 +32,9 @@ installNotes(spread,t)
 // The rustle plays through Web Audio: on an iPhone a second media element would stop the music.
 // Its context starts at the first gesture, the only moment a browser lets it sound.
 const rustleBytes = fetch(asset('art/page-turn.mp3')).then(r => r.arrayBuffer()).catch(() => null)
-let pageSound, rustleSample
+let pageSound, rustleSample, touched = false
 function rustle() {
-  if (!pageSound || !rustleSample) return
+  if (!touched || !rustleSample) return
   pageSound.resume()
   const source = pageSound.createBufferSource(), level = pageSound.createGain()
   source.buffer = rustleSample
@@ -42,12 +42,17 @@ function rustle() {
   source.connect(level).connect(pageSound.destination)
   source.start()
 }
-onGesture(() => {
+function openSound() {
   if (pageSound || typeof AudioContext === 'undefined') return
   if (navigator.audioSession) navigator.audioSession.type = 'playback'
   pageSound = new AudioContext()
-  pageSound.resume()
   rustleBytes.then(bytes => bytes && pageSound.decodeAudioData(bytes)).then(sample => { rustleSample = sample }).catch(() => {})
+}
+onGesture(() => {
+  if (touched) return
+  touched = true
+  if (apple || sound) openSound()
+  pageSound?.resume()
 })
 const indexLabel = () => t('Contents', 'Índice')
 const soundLabel = () => t('Sound', 'Sonido')
@@ -276,7 +281,10 @@ tools.addEventListener('click', (e) => {
     tools.querySelector(`[lang="${lang}"]`).focus({ preventScroll: true })
   } else if (button.id === 'sound') {
     sound = !sound
-    if (sound) rustle()
+    if (sound) {
+      openSound()
+      rustle()
+    }
     music?.quiet(!sound)
     button.setAttribute('aria-pressed', String(sound))
   }
@@ -289,10 +297,14 @@ await openHash()
 book.querySelector('.fallback').remove()
 const cover = bindCover(book, prepareEdition)
 const guide = readingGuide(t, arrow)
-// Fetch and decode during sunset. Driver startup and shader compilation
-// can block for hundreds of milliseconds, so reserve the moving cutouts'
-// first act for the compositor before starting WebGL.
-if (cover) await cover.nightfall
+// Fetch and decode during sunset. On a phone driver startup and shader compilation can hold the
+// moving cutouts for hundreds of milliseconds, so their first act comes before WebGL. A desktop
+// compiles beside the page, and printing its larger leaves is what the reader waits for: it begins
+// as soon as the sky is moving.
+if (cover) {
+  if (document.documentElement.hasAttribute('data-phone')) await cover.nightfall
+  else await cover.dawn.then(() => new Promise(resolve => setTimeout(resolve, 50)))
+}
 // The lit, three-dimensional book on wide screens; the flat codex remains everywhere else.
 try {
   const renderer = startBook({
@@ -321,6 +333,8 @@ try {
   flatten()
   cover?.loaded()
 }
+// Now, while the shaders compile: the click that opens the book must not wait for the sound device.
+if (!apple && sound && !composing) openSound()
 
 document.addEventListener('click', async (e) => {
   if (e.defaultPrevented) return

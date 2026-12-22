@@ -648,10 +648,12 @@ h2 { font-size: 8.6cqw; }
   transform: translateX(-50%);
   color: var(--rubric);
 }
+/* The sky on the cover tells the reader the book is being prepared, and lifting the board is how it
+   opens, so like a turning leaf they also play with reduced motion. Many Windows desktops ask for it. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :not(#front-cover, #front-cover *, #chapter-rose *),
+  :not(#front-cover, #front-cover *)::before,
+  :not(#front-cover, #front-cover *)::after {
     transition: none !important;
     animation: none !important;
     scroll-behavior: auto !important;
