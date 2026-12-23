@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" /><base href="/castillo/b-c5c9e007ce/" /><meta name="robots" content="noindex" />
+    <meta charset="utf-8" /><base href="/castillo/b-0ff9c26bec/" /><meta name="robots" content="noindex" />
     <!-- jose-zumbado.com serves the book at /medieval, and this window line at /castillo, and drops trailing slashes. Restore the slash so relative URLs and #links resolve inside. The published copy names its build folder in <base> (tools/publish.cjs). -->
     <script>if (/^\/(medieval|castillo)$/.test(location.pathname)) history.replaceState(null, '', location.pathname + '/' + location.search + location.hash)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -48,7 +48,7 @@
             if (!/[?&](hora|castillo)=/.test(location.search)) {
               for (const n of ['muro', 'mesa', 'vianden']) preload(`art/ventana/telefono/${n}_prima.webp`, 'high')
               if (!/[?&]abierta\b/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-                antes('preload', `art/ventana/telefono/apertura${document.createElement('video').canPlayType('video/mp4; codecs="hvc1.1.6.L150.90"') ? '' : '_a'}.mp4`, { as: 'fetch', crossOrigin: 'anonymous' })
+                root.apertura = fetch(`art/ventana/telefono/apertura${document.createElement('video').canPlayType('video/mp4; codecs="hvc1.1.6.L150.90"') ? '' : '_a'}.mp4`).catch(() => Response.error())      // un preload, Safari lo baja dos veces
             }
           } else {
           // Do not let the reader's fonts and scans jump ahead of the paper sky.
