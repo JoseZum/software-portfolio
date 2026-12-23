@@ -288,9 +288,10 @@ export function crearVentana({ gl, M, wake, L, hora = 'prima' }) {
   }
   const par = gl.getExtension('KHR_parallel_shader_compile'), pausa = () => new Promise((r) => setTimeout(r, 30))
   const compilados = async () => { while (par && !gl.isContextLost() && !Object.values(prog).every((p) => gl.getProgramParameter(p.p, par.COMPLETION_STATUS_KHR))) await pausa() }
-  const lista = Promise.all([malla(), bajar('cuarto.webp'), bajar('cuarto_n.webp'), bajar('cuarto_luz.webp'), bajar('cuarto_hogar.webp'), valle.preparar(h), compilados()]).then(([j, c, n, l, o]) => {
-    g = j; tex.alb = textura(c, gl.SRGB8_ALPHA8); tex.nor = textura(n, gl.RGBA8); tex.luz = textura(l, gl.RGBA8, false); tex.hog = textura(o, gl.RGBA8, false); mapaSombra(); estado.lista = true; wake(); (window.requestIdleCallback || setTimeout)(() => valle.cargarDetalle().then(wake, (e) => console.info('sin placa fina', e.message)), { timeout: 3000 }); return true
+  const lista = Promise.all([malla(), bajar('cuarto.webp'), bajar('cuarto_n.webp'), bajar('cuarto_luz.webp'), bajar('cuarto_hogar.webp'), valle.preparar(h), compilados()]).then(async ([j, c, n, l, o]) => {
+    g = j; tex.alb = textura(c, gl.SRGB8_ALPHA8); await pausa(); tex.nor = textura(n, gl.RGBA8); await pausa(); tex.luz = textura(l, gl.RGBA8, false); tex.hog = textura(o, gl.RGBA8, false); mapaSombra(); estado.lista = true; wake()
   })
+  const fina = lista.then(() => new Promise((r) => (window.requestIdleCallback || setTimeout)(r, { timeout: 3000 }))).then(() => valle.cargarDetalle()).then(wake, (x) => console.info('sin placa fina', x.message))
 
   // Sol adentro: el mismo de afuera, un poco más de frente para que alcance la mesa.
   const solDentro = () => { const a = (h.solDir[0] - EJE) * rad * .46, e = h.solDir[1] * rad; return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] }
@@ -393,6 +394,6 @@ export function crearVentana({ gl, M, wake, L, hora = 'prima' }) {
     gl.uniformMatrix4fv(u.uSombraVP, false, sombra.VP)
     for (const [i, nom, t] of [[14, 'uLuzC', tex.luz], [15, 'uHog', tex.hog], [6, 'uSombra', sombra.t]]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[nom], i) }
   }
-  return { estado, lista, dibujar, iluminar, mapaSombra, cambiarHora, otroCastillo, get castillo() { return castillo }, ORDEN, horas, camara, paso, S, valle, prog, get g() { return g }, tex, giro, solDentro, comun, unir,
+  return { estado, lista, fina, dibujar, iluminar, mapaSombra, cambiarHora, otroCastillo, get castillo() { return castillo }, ORDEN, horas, camara, paso, S, valle, prog, get g() { return g }, tex, giro, solDentro, comun, unir,
     get sello() { return [estado.m, estado.asoma, estado.vela, estado.hojas[0].a, estado.hojas[1].a, estado.nombreHora, paso_?.k] } }
 }

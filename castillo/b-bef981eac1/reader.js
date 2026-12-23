@@ -294,14 +294,11 @@ window.addEventListener('hashchange', e => {
 })
 await (document.documentElement.opening = openHash())
 book.querySelector('.fallback').remove()
-// On a phone the window line covers the book with its window (ventana/bolsillo.js) instead of the clock.
+// In the window line a room waits behind the clock: drawn live on a desktop (ventana/mirada.js), in layers on a phone.
 const cover = document.documentElement.hasAttribute('data-bolsillo')
   ? (await import('./ventana/bolsillo.js')).bolsillo(book, prepareEdition)
   : bindCover(book, prepareEdition)
 const guide = readingGuide(t, arrow)
-// The room has no cover to wait behind: there the renderer asks for the edition once the window is open.
-let edition3d = cover?.edition
-const wholeEdition = () => edition3d ??= prepareEdition(new AbortController().signal, () => {})
 // Fetch and decode during sunset. On a phone driver startup and shader compilation can hold the
 // moving cutouts for hundreds of milliseconds, so their first act comes before WebGL. A desktop
 // compiles beside the page, and printing its larger leaves is what the reader waits for: it begins
@@ -314,7 +311,6 @@ if (cover) {
 try {
   const renderer = startBook({
     cover,
-    edition: cover || document.documentElement.hasAttribute('data-umbral') ? wholeEdition : null,
     guide,
     book,
     spread,

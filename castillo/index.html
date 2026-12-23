@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" /><base href="/castillo/b-d960bbacbd/" /><meta name="robots" content="noindex" />
+    <meta charset="utf-8" /><base href="/castillo/b-bef981eac1/" /><meta name="robots" content="noindex" />
     <!-- jose-zumbado.com serves the book at /medieval, and this window line at /castillo, and drops trailing slashes. Restore the slash so relative URLs and #links resolve inside. The published copy names its build folder in <base> (tools/publish.cjs). -->
     <script>if (/^\/(medieval|castillo)$/.test(location.pathname)) history.replaceState(null, '', location.pathname + '/' + location.search + location.hash)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -16,33 +16,24 @@
           link.setAttribute('fetchpriority', priority)
           document.head.append(link)
         }
-        // LÍNEA EXPERIMENTAL: en un escritorio la portada es el cuarto con su ventana (ventana/), no la tapa cerrada.
-        const cuarto = window.top === window && !location.hash && !root.hasAttribute('data-packed') && !/[?&](flat|direct)\b/.test(location.search) &&
+        // LÍNEA EXPERIMENTAL: detrás del reloj no espera la tapa cerrada sino un cuarto con su ventana (ventana/).
+        // En un escritorio se dibuja en vivo (mirada.js); en un teléfono llega ya dibujado en capas (bolsillo.js).
+        const cuarto = window.top === window && !location.hash && !root.hasAttribute('data-packed') && !/[?&](flat|direct|m)\b/.test(location.search) &&
           matchMedia('(min-width: 931px) and (pointer: fine)').matches && !!window.WebGL2RenderingContext
-        // En un teléfono espera detrás del reloj, ya dibujado en capas (ventana/bolsillo.js).
         let hojeado = false
         try { hojeado = localStorage.getItem('codexFlat') === 'true' } catch {}
         const bolsillo = window.top === window && !root.hasAttribute('data-packed') && !hojeado && !/[?&](flat|direct)\b/.test(location.search) &&
           matchMedia('(pointer: coarse) and (max-width: 930px)').matches && !!window.WebGL2RenderingContext
-        const antes = (rel, href, mas = {}) => document.head.append(Object.assign(document.createElement('link'), { rel, href, ...mas }))
-        if (cuarto) {
-          root.dataset.umbral = 'vela'
-          addEventListener('DOMContentLoaded', () => { if (document.querySelector('.fallback')) delete root.dataset.umbral }, { once: true })
-          // El cuarto y el valle se piden ya, mientras llegan los módulos que los dibujan.
-          for (const m of ['ventana', 'paisaje', 'horas']) antes('modulepreload', `ventana/${m}.js`)
-          for (const f of ['cuarto.bin', 'cielo_alba.avif', ...['cuarto', 'rayos_108_13', 'cuarto_n', 'cuarto_luz', 'cuarto_hogar',
-            ...['color', 'cieloE', 'cieloO', 'prof', 'masc', 'sol_108_13'].map(n => 'castillos/vianden/' + n)].map(n => n + '.webp')])
-            antes('preload', 'art/ventana/' + f, { as: 'fetch', crossOrigin: 'anonymous' })
-          try { if (localStorage.getItem('codexLang') === 'es') root.lang = 'es' } catch {}
         // The binding stays closed until every leaf is printed, on a chapter's own address too.
         // The editor and an exported manuscript open directly to their leaves, as does ?direct,
-        // for the tests. Start cutting before the GL imports.
-        } else if (window.top === window && !root.hasAttribute('data-packed') && !/[?&]direct\b/.test(location.search)) {
+        // for the tests, and ?m=1, for the captures of the room. Start cutting before the GL imports.
+        if (window.top === window && !root.hasAttribute('data-packed') && !/[?&](direct|m)\b/.test(location.search)) {
           root.dataset.bound = 'dusk'
           try { if (localStorage.getItem('codexLang') === 'es') root.lang = 'es' } catch {}
+          if (cuarto) root.dataset.mirada = 'reloj'
           if (bolsillo) {
             root.dataset.bolsillo = 'reloj'
-            for (const m of ['bolsillo', 'sonido', 'horas']) antes('modulepreload', `ventana/${m}.js`)
+            for (const m of ['bolsillo', 'sonido', 'horas']) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: `ventana/${m}.js` }))
           }
           // Do not let the reader's fonts and scans jump ahead of the paper sky.
           const cuts = ['star', 'wheel', 'sky', 'luna', 'mist-0', 'mist-1', 'city', 'sol', 'rays']
@@ -58,7 +49,7 @@
             cut('firmament.svg', 'high'), cut('windows.svg', 'high')
           ]).then(([paper]) => paper)
           const small = matchMedia('(pointer: coarse) and (max-width: 930px)').matches
-          root.binding = bolsillo ? Promise.resolve([]) : Promise.all([
+          root.binding = cuarto || bolsillo ? Promise.resolve([]) : Promise.all([
             small ? cut('board','auto','art/phone/').then(img => img || cut('board','auto')) : cut('board','auto'),
             cut('clasp','auto'), cut('edge','auto')
           ])
@@ -67,7 +58,7 @@
             // A chapter still fetching its maps or readings is late, not missing.
             await root.opening?.catch(() => {})
             if (document.querySelector('.fallback')) {
-              for (const k of ['bound', 'phone', 'bolsillo', 'umbral']) delete root.dataset[k]
+              for (const k of ['bound', 'phone', 'bolsillo', 'mirada']) delete root.dataset[k]
               document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1'
               document.getElementById('book').inert = false
             }
@@ -3414,22 +3405,9 @@ html:not([data-bound=dawn]) :is(.hours-twinkle,.hours-sky)::before {
   40%, 55% { transform: translateX(-63%) rotate(-8deg); }
 }
 </style>
-    <style id="ventana-sheet">/* La entrada a oscuras y los rótulos de la vista. La vela está donde arderá la del cuarto:
-   el sombreador la proyecta en ese mismo punto cuando la escena se descubre (mirada.js).
-   Los !important son por «reducir movimiento», que muchos Windows traen puesto: el códice apaga ahí toda animación
-   salvo la de su tapa, y este telón es la entrada, no un adorno. */
-@property --luz { syntax: '<length>'; inherits: false; initial-value: 0px; }
-#umbral { display: none; }
-[data-umbral] #umbral { position: fixed; inset: 0; z-index: 130; display: block; background: #050302; --x: calc(50vw - 41vh); --y: calc(50vh + 13.9vh); }
-[data-umbral] #umbral::before { content: ''; position: absolute; left: var(--x); top: var(--y); width: 90vh; height: 90vh; margin: -45vh; border-radius: 50%; background: radial-gradient(closest-side, #ff9c3c33, #c4551a1a 32%, #0000 72%); animation: vela-halo 3.1s ease-in-out infinite alternate !important; }
-#umbral i { position: absolute; left: var(--x); top: var(--y); width: 2.1vh; height: 5.4vh; margin: -3.6vh 0 0 -1.05vh; border-radius: 50% 50% 48% 48% / 74% 74% 26% 26%; transform-origin: 50% 92%; background: radial-gradient(ellipse 60% 44% at 50% 72%, #fff3c4 0 34%, #ffc45a 58%, #ff8a1f 82%, #c0430a00 100%); filter: blur(.22vh); animation: vela 1.7s ease-in-out infinite alternate !important; }
-[data-umbral='abre'] #umbral { pointer-events: none; animation: descubrir 2.3s cubic-bezier(.45,.05,.3,1) forwards !important; mask: radial-gradient(circle at var(--x) var(--y), #0000 0 calc(var(--luz) * .35), #000 var(--luz)); }
-[data-umbral='abre'] #umbral i { animation: vela 1.7s ease-in-out infinite alternate, irse .5s .12s forwards !important; }
-[data-umbral='abre'] #umbral::before { animation: irse 1s forwards !important; }
-@keyframes descubrir { from { --luz: 1px; } to { --luz: 520vh; } }
-@keyframes irse { to { opacity: 0; } }
-@keyframes vela { 0% { transform: scale(1,.96) skewX(-1.5deg); } 38% { transform: scale(.94,1.05) skewX(2deg); } 71% { transform: scale(1.03,.98) skewX(-.5deg); } 100% { transform: scale(.97,1.03) skewX(1.6deg); } }
-@keyframes vela-halo { from { opacity: .72; } to { opacity: 1; } }
+    <style id="ventana-sheet">/* El decorado del reloj sube como un telón, con su listón dorado y la sombra que echa sobre el cuarto. */
+[data-bound='ventana'] #front-cover { box-shadow: 0 .4em 5em 1.4em #000000d9; }
+[data-bound='ventana'] #front-cover::before { inset: auto 0 0; height: 13px; z-index: 3; opacity: 1; background: linear-gradient(#4a2f12, #d9b064 34%, #fbe3a8 48%, #a27532 70%, #38230d); }
 
 /* Con la mirada en la ventana la página sigue en su sitio, pero la mano toca el cuarto. */
 [data-mirada='mesa'] #book, [data-mirada='valle'] #book { pointer-events: none; }
@@ -3445,14 +3423,11 @@ html:not([data-bound=dawn]) :is(.hours-twinkle,.hours-sky)::before {
 #mirada .alzar { width: 26px; height: 32px; padding: 6px; color: #e9d3a2; opacity: .55; transition: opacity .25s; }
 #mirada .alzar:hover, #mirada .alzar:focus-visible { opacity: 1; border-color: #0000; }
 #mirada .alzar svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 3px #000); }
-[data-umbral] #mirada, [data-design] #mirada, html:not(.gl) #mirada, [data-turn] #mirada { opacity: 0; pointer-events: none; }
+[data-bound] #mirada, [data-design] #mirada, html:not(.gl) #mirada, [data-turn] #mirada { opacity: 0; pointer-events: none; }
 [data-mirada='mesa']:has(#reading-guide[data-show]) #mirada, [data-mirada='valle']:has(#reading-guide[data-show]) #mirada { opacity: 0; pointer-events: none; }
 
 /* La ventana en el teléfono (bolsillo.js). El cuarto son tres láminas de un mismo cuadro de 1600 x 2800 y la cámara las inclina una por una.
    El teléfono compone la página a 1000 px de ancho: --phone-zoom devuelve los rótulos a su tamaño de verdad. */
-/* El decorado del reloj sube como un telón, con su listón dorado y la sombra que echa sobre el cuarto. */
-[data-bound='ventana'] #front-cover { box-shadow: 0 .4em 5em 1.4em #000000d9; }
-[data-bound='ventana'] #front-cover::before { inset: auto 0 0; height: 13px; z-index: 3; opacity: 1; background: linear-gradient(#4a2f12, #d9b064 34%, #fbe3a8 48%, #a27532 70%, #38230d); }
 #bolsillo { position: fixed; inset: 0; z-index: 119; overflow: hidden; background: #0b0604; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #bolsillo[data-abierta] { background: none; }
 #bolsillo[hidden], #bolsillo [hidden] { display: none !important; }
@@ -3480,12 +3455,11 @@ html:not([data-bound=dawn]) :is(.hours-twinkle,.hours-sky)::before {
 #alzar { position: fixed; z-index: 61; left: 0; top: 0; display: flex; align-items: center; gap: .45em; padding: .8em 1em .9em .8em; font: italic 400 calc(16px * var(--phone-zoom, 1))/1 Fell, Garamond, serif; color: #f2cc83; text-shadow: 0 .08em .3em #110500; transition: opacity .5s; }
 #alzar svg { width: 1.5em; height: 1.5em; filter: drop-shadow(0 1px 3px #000); }
 html:not([data-bolsillo='libro']) #alzar, [data-bound] #alzar, body:has(#reading-guide[data-show]) #alzar, [data-turn] #alzar, html:not([data-lit]) #alzar { opacity: 0; pointer-events: none; }
-@media print { #umbral, #mirada, #bolsillo, #alzar { display: none !important; } }
+@media print { #mirada, #bolsillo, #alzar { display: none !important; } }
 </style>
     <script type="module" src="reader.js"></script>
   </head>
   <body>
-    <div id="umbral" aria-hidden="true"><i></i></div>
     <div id="front-cover" hidden>
       <button id="open-book" type="button">
         <span class="hours-horizon" aria-hidden="true"></span>

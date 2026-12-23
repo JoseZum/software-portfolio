@@ -248,12 +248,14 @@ export function crearPaisaje(gl, { url, programa, castillo = '', aviso = () => {
     if (!nueva) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 256, gl.RGBA, gl.FLOAT, r); return }
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 256, 256, 0, gl.RGBA, gl.FLOAT, r); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
   }
+  // Subir una placa ocupa la tarjeta entera: con un respiro entre una y otra, el reloj de la entrada o la escena no se detienen.
+  const respiro = () => new Promise((r) => setTimeout(r, 30))
   // Dos juegos de placas: la vista general y la fina del castillo. Cada uno guarda sus grises crudos para poder cambiar de sol.
   function juego(sufijo) {
     const J = { listo: null, tam: [0, 0] }, de = carpeta
-    J.cargar = () => J.listo ||= Promise.all(['color', 'masc', 'cieloE', 'cieloO', 'prof'].map((n) => bajar(de + n + sufijo))).then(([c, m, e, o, d]) => {
-      J.tam = [c.width, c.height]; const ct = plana(c); J.masc = sufijo ? plana(m) : conMips(m); J.e = gris(e); J.o = gris(o); J.d = gris(d)
-      J.color = destino(J.tam); J.luz = destino(J.tam); pasar(J.color, 0, [ct, J.masc]); gl.deleteTexture(ct); J.dist = destino(J.tam, media ? gl.R16F : gl.R8); pasar(J.dist, 2, [nada, nada, nada, J.d]); return J
+    J.cargar = () => J.listo ||= Promise.all(['color', 'masc', 'cieloE', 'cieloO', 'prof'].map((n) => bajar(de + n + sufijo))).then(async ([c, m, e, o, d]) => {
+      J.tam = [c.width, c.height]; const ct = plana(c); await respiro(); J.masc = sufijo ? plana(m) : conMips(m); J.e = gris(e); await respiro(); J.o = gris(o); await respiro(); J.d = gris(d); await respiro()
+      J.color = destino(J.tam); J.luz = destino(J.tam); pasar(J.color, 0, [ct, J.masc]); gl.deleteTexture(ct); await respiro(); J.dist = destino(J.tam, media ? gl.R16F : gl.R8); pasar(J.dist, 2, [nada, nada, nada, J.d]); return J
     })
     J.sol = (h) => pedir(`${de}sol_${h.sol}${sufijo}`, gris); J.fuego = (h) => h.noche > .3 ? pedir(de + 'fuego' + sufijo, conMips) : nada
     J.soltar = () => J.listo?.then(() => { for (const t of [J.color.t, J.luz.t, J.dist.t, J.masc, J.e, J.o, J.d]) gl.deleteTexture(t); for (const d of [J.color, J.luz, J.dist]) gl.deleteFramebuffer(d.f); for (const [n, p] of guardadas) if (n.startsWith(de) && /^sol_|^fuego/.test(n.slice(de.length)) && n.endsWith('_i') === !!sufijo) { guardadas.delete(n); p.then((t) => gl.deleteTexture(t), () => {}) } }, () => {})

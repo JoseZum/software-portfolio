@@ -691,7 +691,7 @@ const ANIMATED = {
 // phone its own width back, so the flat codex stacks its leaves at a readable size.
 export function flatten() {
   const root = document.documentElement
-  delete root.dataset.umbral      // sin libro iluminado no hay cuarto: el telón no puede quedarse
+  delete root.dataset.mirada      // sin libro iluminado no hay cuarto
   if (!root.hasAttribute('data-phone')) return
   delete root.dataset.phone
   document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1'
@@ -706,10 +706,10 @@ export function startBook(env) {
     return null
   }
   const phone = document.documentElement.hasAttribute('data-phone')
-  // Behind the cover the reader waits for the entire edition. Where the room is the way in, it is
-  // printed while they look out of the window. The editor opens at once and works ahead locally.
-  const complete = !!env.edition
-  let gathering = !!env.cover
+  // Behind the cover the reader waits for the entire edition. The editor and ?direct open at once
+  // and work ahead locally.
+  const complete = !!env.cover
+  let gathering = complete
   // The room and its window: only on a desktop page of its own. Not on a phone, inside the editor's
   // frame, nor in an exported manuscript, which does not carry its pictures.
   const cuarto = !phone && window.top === window && !document.documentElement.hasAttribute('data-packed') && matchMedia('(pointer: fine)').matches
@@ -1641,8 +1641,7 @@ export function startBook(env) {
   // position, always yielding to a moving leaf and any new destination.
   let refilling = -1
   async function refill(revision) {
-    await mirada?.entrada
-    const todo = [...await env.edition()]
+    const todo = [...await env.cover.edition]
     while (todo.length && revision === version && wide.matches && !lost) {
       await new Promise(resolve => idle(resolve, {timeout: 400}))
       if (revision !== version || !wide.matches || lost) return
@@ -1655,7 +1654,7 @@ export function startBook(env) {
   }
   function prefetch() {
     if (editing() || gathering) return
-    if (complete && (version > 0 || !env.cover) && refilling !== version) {
+    if (complete && version > 0 && refilling !== version) {
       refilling = version
       refill(version)
     }
@@ -2383,8 +2382,7 @@ export function startBook(env) {
       root.dataset.lit = ''
       canvas.hidden = false
       const scans = sharpen.splice(0).map(full => full())
-      // While the candle waits in the dark, the room's own programs go first.
-      Promise.resolve(mirada?.entrada).then(() => { composeStill(); wake() })
+      composeStill()
       if (env.cover) requestAnimationFrame(async () => {
         try {
           await Promise.all([Promise.allSettled(scans), prepareBook()])
@@ -2632,7 +2630,7 @@ export function startBook(env) {
   }
 
   // The room around the desk. On a phone the reader stays with the page.
-  const mirada = !cuarto ? null : crearMirada({ gl, M, L, wake, view, book, tarjeta, portada: env.cover?.signal,
+  const mirada = !cuarto ? null : crearMirada({ gl, M, L, wake, view, book, tarjeta, portada: env.cover,
     ocupado: () => editing() || lost || !!drag || !!document.querySelector('dialog[open]'),
     soltar() { candle.tpower = 0; for (const sh of Object.values(sheets)) sh.tpeel = 0; book.style.cursor = '' } })
   if (phone) env.cover?.conectar?.({ wake, L })

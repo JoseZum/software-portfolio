@@ -1,6 +1,8 @@
 // A single rigid board. The clock, clasps and leaves are real layers of the same object.
 // The reader paints behind it, so following a link never has to repeat the entrance.
-export function bindCover(book, prepareEdition) {
+// room: { ready, enter(raise) }, what the window line keeps behind the paper stage instead of the board. A phone's comes
+// with the cover (ventana/bolsillo.js); a desktop's is hung on it by the lit book (ventana/mirada.js).
+export function bindCover(book, prepareEdition, room) {
   const root = document.documentElement
   const cover = document.getElementById('front-cover')
   if (!cover || cover.hidden || !root.hasAttribute('data-bound')) return
@@ -68,11 +70,13 @@ export function bindCover(book, prepareEdition) {
   const songbook = Promise.race([root.songbook, new Promise(resolve => setTimeout(resolve, 60000))])
   // Keep cycling until every leaf is ready, even if that takes several days.
   const ready = Promise.all([root.binding, nightfall, painted, edition, songbook]).then(async ([binding]) => {
+    const furnished = root.hasAttribute('data-lit') && await hold.room?.ready
     if (signal.aborted) return
     advance(1)
     cover.dataset.morning = ''
     await finishDay()
     if (signal.aborted) return
+    if (furnished) return hold.room.enter(raise)
     if (binding[0]) root.dataset.tooled = binding[0].src.includes('/phone/') ? 'small' : 'full'
     root.dataset.bound = 'board'
     const dock = find('.hours-clock').getAnimations().filter(a => a.animationName === 'hours-dock')
@@ -80,6 +84,14 @@ export function bindCover(book, prepareEdition) {
     if (signal.aborted) return
     cover.dataset.ready = ''
   })
+  // The stage goes up like a theatre curtain on the room behind it. `still` only fades it.
+  async function raise(still) {
+    if (signal.aborted) return
+    root.dataset.bound = 'ventana'
+    await cover.animate(still ? { opacity: [1, 0] } : { transform: ['none', 'translateY(-104%)'] },
+      { duration: still ? 420 : 1800, easing: 'cubic-bezier(.55,0,.68,.9)', fill: 'forwards' }).finished.catch(() => {})
+    finish(true)
+  }
   function finish(skip) {
     if (signal.aborted) return
     controller.abort()
@@ -177,5 +189,6 @@ export function bindCover(book, prepareEdition) {
     cover.dataset.printed = count
     cover.dataset.total = total
   }
-  return { loaded, imprint, edition, signal, progress, dawn, nightfall }
+  const hold = { loaded, imprint, edition, signal, progress, dawn, nightfall, room }
+  return hold
 }
