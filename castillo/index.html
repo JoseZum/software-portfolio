@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" /><base href="/castillo/b-0ff9c26bec/" /><meta name="robots" content="noindex" />
+    <meta charset="utf-8" /><base href="/castillo/b-d960bbacbd/" /><meta name="robots" content="noindex" />
     <!-- jose-zumbado.com serves the book at /medieval, and this window line at /castillo, and drops trailing slashes. Restore the slash so relative URLs and #links resolve inside. The published copy names its build folder in <base> (tools/publish.cjs). -->
     <script>if (/^\/(medieval|castillo)$/.test(location.pathname)) history.replaceState(null, '', location.pathname + '/' + location.search + location.hash)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -19,7 +19,7 @@
         // LÍNEA EXPERIMENTAL: en un escritorio la portada es el cuarto con su ventana (ventana/), no la tapa cerrada.
         const cuarto = window.top === window && !location.hash && !root.hasAttribute('data-packed') && !/[?&](flat|direct)\b/.test(location.search) &&
           matchMedia('(min-width: 931px) and (pointer: fine)').matches && !!window.WebGL2RenderingContext
-        // En un teléfono la tapa es la misma ventana, ya dibujada en capas (ventana/bolsillo.js).
+        // En un teléfono espera detrás del reloj, ya dibujado en capas (ventana/bolsillo.js).
         let hojeado = false
         try { hojeado = localStorage.getItem('codexFlat') === 'true' } catch {}
         const bolsillo = window.top === window && !root.hasAttribute('data-packed') && !hojeado && !/[?&](flat|direct)\b/.test(location.search) &&
@@ -38,19 +38,12 @@
         // The editor and an exported manuscript open directly to their leaves, as does ?direct,
         // for the tests. Start cutting before the GL imports.
         } else if (window.top === window && !root.hasAttribute('data-packed') && !/[?&]direct\b/.test(location.search)) {
-          root.dataset.bound = bolsillo ? 'ventana' : 'dusk'
+          root.dataset.bound = 'dusk'
           try { if (localStorage.getItem('codexLang') === 'es') root.lang = 'es' } catch {}
           if (bolsillo) {
-            root.dataset.bolsillo = 'mesa'
-            root.dataset.umbral = 'vela'
+            root.dataset.bolsillo = 'reloj'
             for (const m of ['bolsillo', 'sonido', 'horas']) antes('modulepreload', `ventana/${m}.js`)
-            // El amanecer con que se abre la ventana va delante de todo lo del libro.
-            if (!/[?&](hora|castillo)=/.test(location.search)) {
-              for (const n of ['muro', 'mesa', 'vianden']) preload(`art/ventana/telefono/${n}_prima.webp`, 'high')
-              if (!/[?&]abierta\b/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-                root.apertura = fetch(`art/ventana/telefono/apertura${document.createElement('video').canPlayType('video/mp4; codecs="hvc1.1.6.L150.90"') ? '' : '_a'}.mp4`).catch(() => Response.error())      // un preload, Safari lo baja dos veces
-            }
-          } else {
+          }
           // Do not let the reader's fonts and scans jump ahead of the paper sky.
           const cuts = ['star', 'wheel', 'sky', 'luna', 'mist-0', 'mist-1', 'city', 'sol', 'rays']
           const cut = (name, priority, folder = 'art/') => {
@@ -65,11 +58,10 @@
             cut('firmament.svg', 'high'), cut('windows.svg', 'high')
           ]).then(([paper]) => paper)
           const small = matchMedia('(pointer: coarse) and (max-width: 930px)').matches
-          root.binding = Promise.all([
+          root.binding = bolsillo ? Promise.resolve([]) : Promise.all([
             small ? cut('board','auto','art/phone/').then(img => img || cut('board','auto')) : cut('board','auto'),
             cut('clasp','auto'), cut('edge','auto')
           ])
-          }
           // A missing module must leave the static portfolio reachable.
           addEventListener('DOMContentLoaded', async () => {
             // A chapter still fetching its maps or readings is late, not missing.
@@ -86,7 +78,7 @@
           const scans = ['table', 'binding', 'table-grain', 'table-finish', 'binding-finish',
             'vellum-verso', 'vellum-recto', 'grain']
           if (folder === 'phone') scans.push('wear', 'patina')
-          for (const name of scans) preload('art/' + folder + '/' + name + '.webp', root.dataset.bolsillo ? 'low' : root.dataset.bound ? 'auto' : 'high')
+          for (const name of scans) preload('art/' + folder + '/' + name + '.webp', root.dataset.bound ? 'auto' : 'high')
         }
         const phone = () => {
           if (window.top !== window || !matchMedia('(pointer: coarse) and (max-width: 930px)').matches) return false
@@ -3458,9 +3450,10 @@ html:not([data-bound=dawn]) :is(.hours-twinkle,.hours-sky)::before {
 
 /* La ventana en el teléfono (bolsillo.js). El cuarto son tres láminas de un mismo cuadro de 1600 x 2800 y la cámara las inclina una por una.
    El teléfono compone la página a 1000 px de ancho: --phone-zoom devuelve los rótulos a su tamaño de verdad. */
-[data-bolsillo] #umbral { --x: 50vw; --y: 46vh; }
-[data-bolsillo][data-umbral='abre'] #umbral { mask: none; animation: irse 1.7s ease-in-out both !important; }
-#bolsillo { position: fixed; inset: 0; z-index: 120; overflow: hidden; background: #0b0604; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* El decorado del reloj sube como un telón, con su listón dorado y la sombra que echa sobre el cuarto. */
+[data-bound='ventana'] #front-cover { box-shadow: 0 .4em 5em 1.4em #000000d9; }
+[data-bound='ventana'] #front-cover::before { inset: auto 0 0; height: 13px; z-index: 3; opacity: 1; background: linear-gradient(#4a2f12, #d9b064 34%, #fbe3a8 48%, #a27532 70%, #38230d); }
+#bolsillo { position: fixed; inset: 0; z-index: 119; overflow: hidden; background: #0b0604; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #bolsillo[data-abierta] { background: none; }
 #bolsillo[hidden], #bolsillo [hidden] { display: none !important; }
 #bolsillo :is(.plano, .paraje) { position: absolute; left: 0; top: 0; width: 1600px; height: 2800px; transform-origin: 0 0; pointer-events: none; }
@@ -3480,9 +3473,8 @@ html:not([data-bound=dawn]) :is(.hours-twinkle,.hours-sky)::before {
 #bolsillo nav button, #alzar { all: unset; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #bolsillo nav button { padding: .56em .8em .62em; }
 #bolsillo nav button:focus-visible, #alzar:focus-visible { outline: 2px solid #e7c37b; outline-offset: -2px; }
-#bolsillo .lleva { font-size: 1.1em; padding-bottom: .3em; font-variant-numeric: lining-nums tabular-nums; }
-#bolsillo .lleva[data-listo] { font-size: 1.34em; color: #ffedc0; animation: brasa 2.3s ease-in-out infinite alternate !important; }
-[data-umbral] #bolsillo nav, #bolsillo[data-viaje] nav, [data-bolsillo='valle'] #bolsillo nav:not([data-vivo]) { opacity: 0; pointer-events: none; }
+#bolsillo .lleva { font-size: 1.34em; padding-bottom: .3em; color: #ffedc0; animation: brasa 2.3s ease-in-out infinite alternate !important; }
+#bolsillo[data-viaje] nav { opacity: 0; pointer-events: none; }
 #bolsillo[data-viaje] nav { transition-duration: .22s; }
 @keyframes brasa { to { text-shadow: 0 0 .1em #1a0d05, 0 0 .5em #ffb44d, 0 0 1.3em #e07a1f; } }
 #alzar { position: fixed; z-index: 61; left: 0; top: 0; display: flex; align-items: center; gap: .45em; padding: .8em 1em .9em .8em; font: italic 400 calc(16px * var(--phone-zoom, 1))/1 Fell, Garamond, serif; color: #f2cc83; text-shadow: 0 .08em .3em #110500; transition: opacity .5s; }

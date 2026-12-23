@@ -1,6 +1,7 @@
 // A single rigid board. The clock, clasps and leaves are real layers of the same object.
 // The reader paints behind it, so following a link never has to repeat the entrance.
-export function bindCover(book, prepareEdition) {
+// room: { ready, enter(leave) }, what the window line keeps behind the paper stage instead of the board (ventana/bolsillo.js).
+export function bindCover(book, prepareEdition, room) {
   const root = document.documentElement
   const cover = document.getElementById('front-cover')
   if (!cover || cover.hidden || !root.hasAttribute('data-bound')) return
@@ -67,12 +68,13 @@ export function bindCover(book, prepareEdition) {
   // A reader who may hear the songbook waits for its first songs too, unless the network is stuck.
   const songbook = Promise.race([root.songbook, new Promise(resolve => setTimeout(resolve, 60000))])
   // Keep cycling until every leaf is ready, even if that takes several days.
-  const ready = Promise.all([root.binding, nightfall, painted, edition, songbook]).then(async ([binding]) => {
+  const ready = Promise.all([root.binding, nightfall, painted, edition, songbook, room?.ready]).then(async ([binding, , , , , furnished]) => {
     if (signal.aborted) return
     advance(1)
     cover.dataset.morning = ''
     await finishDay()
     if (signal.aborted) return
+    if (furnished && root.hasAttribute('data-lit')) return room.enter(() => finish(true))
     if (binding[0]) root.dataset.tooled = binding[0].src.includes('/phone/') ? 'small' : 'full'
     root.dataset.bound = 'board'
     const dock = find('.hours-clock').getAnimations().filter(a => a.animationName === 'hours-dock')
