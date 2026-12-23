@@ -4,11 +4,13 @@
   "rewrites": [
     { "source": "/software", "destination": "/software/index.html" },
     { "source": "/ai", "destination": "/ai/index.html" },
-    { "source": "/", "destination": "/medieval" }
+    { "source": "/", "destination": "/medieval" },
+    { "source": "/castillo/sealed/:name", "destination": "/medieval/sealed/:name" }
   ],
   "redirects": [
     { "source": "/medieval", "destination": "/", "permanent": false },
-    { "source": "/medieval/:build(b-[0-9a-f]+)", "destination": "/", "permanent": false }
+    { "source": "/medieval/:build(b-[0-9a-f]+)", "destination": "/", "permanent": false },
+    { "source": "/castillo/:build(b-[0-9a-f]+)", "destination": "/castillo", "permanent": false }
   ],
   "headers": [
     {
@@ -56,7 +58,19 @@
       ]
     },
     {
+      "source": "/castillo",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
+    {
       "source": "/medieval/:build(b-[0-9a-f]+)/:path*",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/castillo/:build(b-[0-9a-f]+)/:path*",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
