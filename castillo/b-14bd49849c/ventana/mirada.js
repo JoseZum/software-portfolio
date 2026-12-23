@@ -15,10 +15,8 @@ export function preguntar(gl) {
 
 export function crearMirada({ gl, M, L, wake, view, book, tarjeta, portada, ocupado, soltar }) {
   const root = document.documentElement, q = new URLSearchParams(location.search), t = (en, es) => root.lang === 'es' ? es : en
-  let V = null, e = { m: 0, meta: 0, lista: false }, vista = null, umbral = root.hasAttribute('data-umbral'), cuadros = 0, costo = 0, muestras = 0, lento = 1, fina = 1, intentos = 3
+  let V = null, e = { m: 0, meta: 0, lista: false }, vista = null, umbral = root.dataset.mirada === 'reloj', cuadros = 0, costo = 0, muestras = 0, lento = 1, fina = 1, intentos = 3
   const reloj = gl.getExtension('EXT_disjoint_timer_query_webgl2'), medidas = []
-  // Se cumple cuando la entrada terminó (la ventana ya se abrió o el lector bajó al libro): recién ahí el motor imprime el resto del códice.
-  let entro; const entrada = new Promise((r) => { entro = r }); if (!umbral) entro()
   // Los sombreadores del libro ya declaran la ventana: cada unidad necesita una textura del tipo correcto aunque el cuarto no haya llegado.
   const nada = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, nada); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
   const nadie = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, nadie); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1, 1)
@@ -27,26 +25,32 @@ export function crearMirada({ gl, M, L, wake, view, book, tarjeta, portada, ocup
   async function cargar() {
     const { crearVentana } = await import('./ventana.js')
     V = crearVentana({ gl, M, wake, L, hora: q.get('hora') || 'prima' }); e = V.estado
-    if (umbral || q.has('m')) { e.m = e.meta = q.has('m') ? +q.get('m') : MESA; e.asoma = 1; nombrar() }
+    if (umbral || q.has('m')) { e.m = e.meta = +q.get('m'); e.asoma = 1; nombrar() }
     if (q.has('abierta')) { e.abierta = +q.get('abierta'); for (const h of e.hojas) h.a = e.abierta }
     // Una tarjeta integrada empieza con menos pasos en la niebla; las demás bajan sólo si hace falta.
     if (/Intel|Iris|UHD|Radeon\(TM\) Graphics/i.test(tarjeta)) V.valle.calidad(fina = 0)
     await V.lista; wake()
+    // Detrás del reloj se espera también la placa fina, y el cuarto se dibuja un instante: ahí la tarjeta termina de preparar sus sombreadores.
+    if (umbral) await V.fina
+    if (umbral) await alzar(3)
+    if (umbral) { e.m = e.meta = LIBRO; nombrar(); wake(); llego(true) }
   }
-  // Al entrar por la portada el cuarto es lo primero; al entrar por un capítulo espera a que se levante la tapa y la página ya se lea.
-  const luego = () => (window.requestIdleCallback || setTimeout)(() => cargar().catch(fallar), { timeout: 4000 })
-  if (umbral || q.has('m')) cargar().catch(fallar)
-  else if (portada && !portada.aborted) portada.addEventListener('abort', luego, { once: true })
-  else luego()
-  function fallar(error) { console.warn('La ventana no se pudo abrir', error); V = null; e = { m: 0, meta: 0, lista: false }; nombrar(); nav.remove(); levantar(); entro(); wake() }
+  async function alzar(n) { e.m = e.meta = MESA; nombrar(); for (const hasta = cuadros + n; umbral && cuadros < hasta;) { wake(); await new Promise(requestAnimationFrame) } }
+  function fallar(error) { console.warn('La ventana no se pudo abrir', error); V = null; e = { m: 0, meta: 0, lista: false }; umbral = false; nombrar(); nav.remove(); llego?.(false); wake() }
 
-  // Entrada: una vela en lo oscuro mientras todo llega; después su luz descubre el cuarto y la ventana se abre sola.
-  function levantar() {
-    if (!umbral) return; umbral = false; root.dataset.umbral = 'abre'; if (!q.has('abierta')) e.espera = 1.7
-    setTimeout(() => { delete root.dataset.umbral; document.getElementById('umbral')?.remove() }, 2600); setTimeout(entro, 6000)
+  // La entrada: el cuarto espera detrás del reloj de papel mientras se imprime el libro (binding.js). A mediodía el decorado sube como un telón
+  // y la ventana se abre sola. Si no llegó, queda la tapa de siempre.
+  let llego
+  const luego = () => (window.requestIdleCallback || setTimeout)(() => cargar().catch(fallar), { timeout: 4000 })
+  if (umbral) {
+    portada.room = { ready: new Promise((r) => { llego = r }), async enter(telon) { await alzar(2); umbral = false; if (!q.has('abierta')) e.espera = 1.2; await telon() } }
+    portada.signal.addEventListener('abort', () => { if (umbral) { umbral = false; e.m = e.meta = LIBRO; nombrar(); wake() } })      // pidieron un capítulo antes de tiempo
+    setTimeout(() => umbral && !e.lista && fallar('tardó demasiado'), 60000)
   }
-  // Sólo se rinde si falta algo por cargar: en una pestaña de fondo todo llega pero no hay cuadros, y el telón espera a que la miren.
-  if (umbral) setTimeout(() => umbral && !e.lista && fallar('tardó demasiado'), 25000)
+  if (umbral || q.has('m')) cargar().catch(fallar)
+  // Al entrar por un capítulo el cuarto espera a que se levante la tapa y la página ya se lea.
+  else if (portada && !portada.signal.aborted) portada.signal.addEventListener('abort', luego, { once: true })
+  else luego()
 
   // Rótulos: botones de verdad, legibles por teclado y lector de pantalla, escritos sobre la escena.
   const nav = Object.assign(document.createElement('nav'), { id: 'mirada' }); document.body.append(nav)
@@ -68,7 +72,6 @@ export function crearMirada({ gl, M, L, wake, view, book, tarjeta, portada, ocup
 
   function ir(n) {
     if (!e.lista || n === e.meta || ocupado()) return false
-    if (!n) entro()
     soltar(); view.tzoom = 1; view.tfocus = [0, 0]; e.meta = n; baja = n === LIBRO; quieto = performance.now() + 750; impulso = 0
     if (n && !e.abierta && !(e.espera > 0) && !cerrada) e.espera = .9
     nombrar(); wake(); return true
@@ -117,21 +120,21 @@ export function crearMirada({ gl, M, L, wake, view, book, tarjeta, portada, ocup
 
   return {
     get activa() { return e.lista && (e.m > .02 || e.meta > 0) },
-    get estado() { return e }, get cuarto() { return V }, ir, hojas, entrada,
+    get estado() { return e }, get cuarto() { return V }, ir, hojas,
     // Todo lo del cuarto que cambia la luz de la mesa mientras se lee: con otro sello, el libro se vuelve a iluminar entero.
     get sello() { return V && e.lista ? V.sello : '' },
     camara(c) { return V && e.lista ? V.camara(c) : null },
+    lampara(...luz) { return V && e.lista ? V.lampara(...luz) : null },
     paso(dt, puntero) {
-      if (!V || !e.lista) return umbral
-      if (umbral && root.hasAttribute('data-lit') && ++cuadros > 3) levantar()
+      if (!V || !e.lista) return false
       const vivo = V.paso(dt, puntero); if (e.abierta !== rotulada) { rotulada = e.abierta; nombrar() } sonido.aire(e.m < .02 ? 0 : (.012 + .085 * (e.hojas[0].a + e.hojas[1].a) / 2 * (.45 + .55 * clamp(e.m - 1, 0, 1))) * Math.min(1, e.m)); if (e.m < .03 && !e.meta && baja) { baja = false; document.dispatchEvent(new Event('codex:opened')) }   // al llegar al libro por primera vez, su guía
-      return vivo || umbral
+      return vivo
     },
-    dibujar(VP, inv, eye, W, H) { if (V && e.lista) { vista = { VP, inv, eye, W, H }; const c = reloj && medidas.length < 3 && gl.createQuery(); if (c) gl.beginQuery(reloj.TIME_ELAPSED_EXT, c); V.dibujar(VP, inv, eye, W, H); if (c) { gl.endQuery(reloj.TIME_ELAPSED_EXT); medidas.push(c) } if (++cuadros > 12) window.listo = true } else window.listo = !umbral && !q.has('m') },
+    dibujar(VP, inv, eye, W, H) { if (V && e.lista) { vista = { VP, inv, eye, W, H }; const c = reloj && medidas.length < 3 && gl.createQuery(); if (c) gl.beginQuery(reloj.TIME_ELAPSED_EXT, c); V.dibujar(VP, inv, eye, W, H); if (c) { gl.endQuery(reloj.TIME_ELAPSED_EXT); medidas.push(c) } if (++cuadros > 12 && !umbral) window.listo = true } else window.listo = !umbral && !q.has('m') },
     iluminar(u, piso) {
       if (!u.uSombra) return
       if (V && e.lista) return V.iluminar(u, piso)
-      gl.uniform1f(u.uVent, 0); gl.uniform1f(u.uPiso, 0); gl.uniform1f(u.uEscala, L.W / .56)
+      gl.uniform1f(u.uVent, 0); gl.uniform1f(u.uPiso, 0); gl.uniform1f(u.uVidrio, 0); gl.uniform1f(u.uEscala, L.W / .56)
       for (const [i, n, x] of [[14, 'uLuzC', nada], [15, 'uHog', nada], [6, 'uSombra', nadie]]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(u[n], i) }
     },
     // Sólo para medir: milisegundos de GPU por cuadro del cuarto entero, esperando a que termine de verdad.

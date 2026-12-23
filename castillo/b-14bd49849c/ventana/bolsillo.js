@@ -5,7 +5,7 @@
 // Las capas salen de la demo con Ventana-Taller/movil: un cuadro de 1600 x 2800 px visto con el ojo a 68 cm de alto.
 import { bindCover } from '../binding.js'
 import { crearSonido, callado } from './sonido.js'
-import { horas, ORDEN } from './horas.js'
+import { horas, lampara, ORDEN } from './horas.js'
 import { onGesture } from '../music.js'
 
 const CARPETA = 'art/ventana/telefono/', FOCAL = 1954, CENTRO = [800, 1400], OJO = [0, .68, 1.46], CABEZA = 3.4 * Math.PI / 180
@@ -41,7 +41,7 @@ const mover = (c, [x, y]) => ({ ...c, ojo: [c.ojo[0] + x, c.ojo[1] + y, c.ojo[2]
 
 export function bolsillo(book, prepareEdition) {
   const root = document.documentElement, q = new URLSearchParams(location.search), t = (en, es) => root.lang === 'es' ? es : en
-  const calma = matchMedia('(prefers-reduced-motion: reduce)'), telon = document.getElementById('front-cover')
+  const calma = matchMedia('(prefers-reduced-motion: reduce)')
   const crear = (tag, clase, padre, mas) => { const e = Object.assign(document.createElement(tag), { className: clase }, mas); padre?.append(e); return e }
   const zoom = () => root.style.setProperty('--phone-zoom', 1 / (visualViewport?.scale || 1)); zoom()
   const caja = crear('div', '', document.body, { id: 'bolsillo', hidden: true }), corte = crear('div', 'corte', caja), planos = {}
@@ -190,15 +190,14 @@ export function bolsillo(book, prepareEdition) {
     const e = await traer(castillo, hora); await Promise.all([e.video, e.fino, abre]); if (aqui !== 'reloj') return tirar(e.valle); poner(e); return true
   }).catch((x) => console.warn('La ventana no llegó', x))
   // El reloj da el mediodía, su decorado de papel sube como un telón y detrás la ventana se abre sola.
-  async function entrar(quitar) {
+  async function entrar(telon) {
     const valle = await escena.video; let v = apertura
-    aqui = 'mesa'; rotular(); cam = parada(); pintar(); caja.dataset.viaje = ''; caja.hidden = false; root.dataset.bound = 'ventana'
+    aqui = 'mesa'; rotular(); cam = parada(); pintar(); caja.dataset.viaje = ''; caja.hidden = false
     if (v) { planos.muro.append(v); await v.play().catch(() => { tirar(v); v = null }) }
     if (!v) rodar(valle)
     const primero = v || valle; if (primero?.requestVideoFrameCallback) await Promise.race([new Promise((r) => primero.requestVideoFrameCallback(r)), espera(600)])
     if (v) { v.pause(); setTimeout(() => rodar(v), 450) }      // las hojas empiezan a girar cuando el telón ya las descubrió
-    await telon.animate(calma.matches ? { opacity: [1, 0] } : { transform: ['none', 'translateY(-104%)'] }, { duration: calma.matches ? 420 : 1800, easing: 'cubic-bezier(.55,0,.68,.9)', fill: 'forwards' }).finished.catch(() => {})
-    quitar(); if (aqui !== 'mesa') return
+    await telon(calma.matches); if (aqui !== 'mesa') return
     root.dataset.bound = 'ventana'; book.inert = true
     if (v) {      // a los 3,3 s las hojas ya están quietas y el valle en bucle toma su lugar
       for (let antes = -1, n = 0; !v.ended && v.currentTime < 3.3 && n < 240; antes = v.currentTime) { n = v.currentTime === antes && !document.hidden ? n + 1 : 0; await new Promise(requestAnimationFrame) }
@@ -213,7 +212,7 @@ export function bolsillo(book, prepareEdition) {
   tapa.signal.addEventListener('abort', () => { if (aqui === 'reloj') llegar(true) })
   rotular(); cam = parada()
   return {
-    ...tapa, conectar(m) { motor = m }, paso,
+    ...tapa, conectar(m) { motor = m }, paso, lampara: (...luz) => lampara(horas[hora], 1, ...luz),
     // Mientras se baja o se sube, el motor mira desde acá; en reposo sobre el libro manda su propia cámara.
     camara({ eye, at, fov }) {
       if (!viaje) return null

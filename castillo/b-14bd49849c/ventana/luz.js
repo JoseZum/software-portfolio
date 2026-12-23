@@ -61,11 +61,11 @@ float solVentana(vec3 P) {
 
 
 // Para los sombreadores del libro (book3d.js): la luz de la ventana sobre la mesa, la piel y el pergamino.
-// uVent dice cuánto manda la ventana sobre la lámpara de lectura; uPiso, cuánta queda cuando sólo se lee.
+// uVent dice cuánto manda la ventana sobre la lámpara de lectura; uPiso, cuánta queda cuando sólo se lee; uVidrio, cuánto tapan a esa lámpara la piedra y los plomos.
 export const GLSL_LIBRO = `
 #ifdef VENTANA
 ${GLSL_VENTANA}
-uniform float uVent, uPiso, uEscala, uAbre; uniform vec3 uCE, uCO, uVelaC, uVela, uHogarC, uReflC; uniform vec4 uEscL; uniform sampler2D uLuzC, uHog;
+uniform float uVent, uPiso, uVidrio, uEscala, uAbre; uniform vec3 uCE, uCO, uVelaC, uVela, uHogarC, uReflC; uniform vec4 uEscL; uniform sampler2D uLuzC, uHog;
 float gPiso = 1., gSol = 1., gCara = .8;     // gCara: cuánto pierde de esa luz lo que le da la espalda
 vec3 deVentana(vec3 P, vec3 N, vec3 V, vec3 diff, vec3 F0, float rug, float metal, float ao) {
   vec3 Q = P / uEscala, S = uSolR;

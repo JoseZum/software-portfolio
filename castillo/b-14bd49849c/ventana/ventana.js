@@ -2,7 +2,7 @@
 // Vive en el mismo contexto WebGL que el códice y sólo trabaja cuando el lector alza la vista.
 import { crearPaisaje, GLSL_PAISAJE, TRI_VS } from './paisaje.js'
 import { GLSL_VENTANA, ZI, ZW, OUT, INN, Y0, BISAGRA } from './luz.js'
-import { ORDEN, entre, horas } from './horas.js'
+import { ORDEN, conSol, entre, horas, lampara, rumbo } from './horas.js'
 
 const ANCHO_LIBRO = .56              // metros del códice abierto: fija la escala de todo el cuarto
 const EJE = 164.5                    // azimut al que mira la ventana
@@ -51,7 +51,7 @@ void main() {
   vec3 F0 = mix(vec3(.035), alb, metal), R = reflect(-V, N); float nv = max(dot(N, V), .03);
   vec3 F = F0 + (max(vec3(1. - rug), F0) - F0) * pow(1. - nv, 5.);
   vec3 H = normalize(uSolR + V); float a2 = rug * rug * rug * rug, nh = max(dot(N, H), 0.), dd = nh * nh * (a2 - 1.) + 1.;
-  vec3 e = reflejo(vP, R, rug) * F * (metal > .5 ? 1. : smoothstep(.95, .3, rug) * smoothstep(.03, .26, nv)) + sol * uSolCI * F * a2 / (dd * dd * 4. * max(nv, .2)) * .8;
+  vec3 e = reflejo(vP, R, rug) * F * (metal > .5 ? 1. : smoothstep(.95, .3, rug) * smoothstep(.03, .26, nv)) + sol * uSolCI * F * min(a2 / (dd * dd * 4. * max(nv, .2)) * .8, mix(1.4, 1e3, metal));
   vec3 Lv = uVela - vP; float dv = length(Lv); vec3 Hv = normalize(Lv / dv + V); float nhv = max(dot(N, Hv), 0.), dw = nhv * nhv * (a2 - 1.) + 1.;
   e += F * uVelaC * .045 / max(dv * dv, .004) * max(dot(N, Lv / dv), 0.) * a2 / (dw * dw * 4. * max(nv, .2));
   // Muro y mesa se acaban a 1.85 m: se pierden en la penumbra antes de enseñar el corte.
@@ -214,7 +214,7 @@ void main() {
   float mu = max(dot(d, uSolR), 0.); haz *= ds * (.35 + 1.4 * mu * mu * mu);
   // Resplandor: distancia del rayo al hueco luminoso.
   float w = 0., e_ = 1.; if (d.z < -.02) { vec3 Q = uOjo + d * ((ZW - uOjo.z) / d.z); e_ = ojiva(Q.xy, OJV); float e = max(e_, 0.); w = exp(-e / .30) * .55 + exp(-e / .07) * .45; }
-  o = vec4(uSolCI * haz * .085 + uVeloC * w * mix(.35, 1., smoothstep(-.03, .03, e_)), 1.);
+  float muro = smoothstep(-.03, .03, e_); o = vec4(uSolCI * haz * mix(.021, .060, muro) + uVeloC * w * mix(.35, 1., muro), 1.);
 }`
 const SUMAR_FS = `#version 300 es
 precision highp float; out vec4 o; uniform sampler2D uA; uniform vec2 uVista; uniform float uK;
@@ -288,12 +288,13 @@ export function crearVentana({ gl, M, wake, L, hora = 'prima' }) {
   }
   const par = gl.getExtension('KHR_parallel_shader_compile'), pausa = () => new Promise((r) => setTimeout(r, 30))
   const compilados = async () => { while (par && !gl.isContextLost() && !Object.values(prog).every((p) => gl.getProgramParameter(p.p, par.COMPLETION_STATUS_KHR))) await pausa() }
-  const lista = Promise.all([malla(), bajar('cuarto.webp'), bajar('cuarto_n.webp'), bajar('cuarto_luz.webp'), bajar('cuarto_hogar.webp'), valle.preparar(h), compilados()]).then(([j, c, n, l, o]) => {
-    g = j; tex.alb = textura(c, gl.SRGB8_ALPHA8); tex.nor = textura(n, gl.RGBA8); tex.luz = textura(l, gl.RGBA8, false); tex.hog = textura(o, gl.RGBA8, false); mapaSombra(); estado.lista = true; wake(); (window.requestIdleCallback || setTimeout)(() => valle.cargarDetalle().then(wake, (e) => console.info('sin placa fina', e.message)), { timeout: 3000 }); return true
+  const lista = Promise.all([malla(), bajar('cuarto.webp'), bajar('cuarto_n.webp'), bajar('cuarto_luz.webp'), bajar('cuarto_hogar.webp'), valle.preparar(h), compilados()]).then(async ([j, c, n, l, o]) => {
+    g = j; tex.alb = textura(c, gl.SRGB8_ALPHA8); await pausa(); tex.nor = textura(n, gl.RGBA8); await pausa(); tex.luz = textura(l, gl.RGBA8, false); tex.hog = textura(o, gl.RGBA8, false); mapaSombra(); estado.lista = true; wake()
   })
+  const fina = lista.then(() => new Promise((r) => (window.requestIdleCallback || setTimeout)(r, { timeout: 3000 }))).then(() => valle.cargarDetalle()).then(wake, (x) => console.info('sin placa fina', x.message))
 
-  // Sol adentro: el mismo de afuera, un poco más de frente para que alcance la mesa.
-  const solDentro = () => { const a = (h.solDir[0] - EJE) * rad * .46, e = h.solDir[1] * rad; return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] }
+  // Sol adentro: el de afuera, más de frente, para que el haz de la ventana abrace el libro entero a toda hora (horas.js, `entra`).
+  const solDentro = () => rumbo(...h.entra), dia = () => conSol(h) * suave(estado.asoma)
   const giro = (i) => { const a = (i ? 1.06 : 1) * estado.hojas[i].a * 106 * rad; return [Math.cos(a), Math.sin(a)] }
   const S = () => L.W / ANCHO_LIBRO
   function comun(p, ojo, W, H) {
@@ -387,12 +388,12 @@ export function crearVentana({ gl, M, wake, L, hora = 'prima' }) {
   function iluminar(u, piso) {
     if (!u.uVent) return
     const v = estado.lista ? suave(Math.min(estado.m, 1)) : 0, n = giro(0), k = giro(1)
-    gl.uniform1f(u.uVent, v); gl.uniform1f(u.uPiso, estado.lista ? piso * suave(estado.asoma) : 0); gl.uniform1f(u.uEscala, S()); gl.uniform1f(u.uAbre, (estado.hojas[0].a + estado.hojas[1].a) / 2); gl.uniform3f(u.uSolR, ...solDentro()); gl.uniform3f(u.uSolCI, ...h.solDentro); gl.uniform4f(u.uHojas, ...n, ...k)
+    gl.uniform1f(u.uVent, v); gl.uniform1f(u.uVidrio, .4 * dia() * (1 - v)); gl.uniform1f(u.uPiso, estado.lista ? piso * suave(estado.asoma) : 0); gl.uniform1f(u.uEscala, S()); gl.uniform1f(u.uAbre, (estado.hojas[0].a + estado.hojas[1].a) / 2); gl.uniform3f(u.uSolR, ...solDentro()); gl.uniform3f(u.uSolCI, ...h.solDentro); gl.uniform4f(u.uHojas, ...n, ...k)
     gl.uniform3f(u.uCE, ...h.dentroE); gl.uniform3f(u.uCO, ...h.dentroO); gl.uniform3f(u.uVelaC, ...h.vela.map((x) => x * estado.vela)); gl.uniform3f(u.uHogarC, ...h.hogar); gl.uniform3f(u.uReflC, ...h.brillo)
     if (g) { gl.uniform3f(u.uVela, ...g.llama); gl.uniform4fv(u.uEscL, g.esc) }
     gl.uniformMatrix4fv(u.uSombraVP, false, sombra.VP)
     for (const [i, nom, t] of [[14, 'uLuzC', tex.luz], [15, 'uHog', tex.hog], [6, 'uSombra', sombra.t]]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[nom], i) }
   }
-  return { estado, lista, dibujar, iluminar, mapaSombra, cambiarHora, otroCastillo, get castillo() { return castillo }, ORDEN, horas, camara, paso, S, valle, prog, get g() { return g }, tex, giro, solDentro, comun, unir,
+  return { estado, lista, fina, dibujar, iluminar, mapaSombra, cambiarHora, otroCastillo, get castillo() { return castillo }, ORDEN, horas, camara, paso, lampara: (...luz) => lampara(h, suave(estado.asoma), ...luz), S, valle, prog, get g() { return g }, tex, giro, solDentro, comun, unir,
     get sello() { return [estado.m, estado.asoma, estado.vela, estado.hojas[0].a, estado.hojas[1].a, estado.nombreHora, paso_?.k] } }
 }

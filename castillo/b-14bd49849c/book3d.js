@@ -176,6 +176,10 @@ vec3 ambient(vec3 N, vec3 diff, vec3 F0, float rough, float metal) {
 vec3 lamp(vec3 P, vec3 N, vec3 V, vec3 diff, vec3 F0, float rough) {
   vec3 Ll = uLamp - P;
   float fall = mix(1., uLampD0 * uLampD0 / dot(Ll, Ll), .6);
+#ifdef VENTANA
+  // Here the lamp is the sun in the window: its stone and its leads shade the page as they shade the desk.
+  if (uVidrio > 0.) fall *= 1. - uVidrio * (1. - solVentana(P / uEscala));
+#endif
   return brdf(N, V, normalize(Ll), diff, F0, rough) * uLampCol * fall;
 }
 float reach(vec3 P) {
@@ -463,7 +467,11 @@ void main() {
     vec3 finish = texture(uFinish,uv).rgb;
     float l0 = dot(alb,vec3(.3,.59,.11));
     vec2 pore = vec2(lum(uv+vec2(uTexel.x,0))-l0,lum(uv+vec2(0,uTexel.y))-l0);
-    N = bump(N,vPos,uv,(finish.rg-.5)*vec2(-1.4,1.4)-pore*.95);
+    vec2 hide = (finish.rg-.5)*vec2(-1.4,1.4)-pore*.95;
+#ifdef VENTANA
+    hide *= 1. - uVent;      // from the chair the grain is finer than a pixel
+#endif
+    N = bump(N,vPos,uv,hide);
     float top = smoothstep(.2,.93,vN.y);
     float inset = -sdBox(vPos.xz, uBoard.xy, uBoard.z);
     vec2 q = abs(vPos.xz) - uBoard.xy + uBoard.z;
@@ -477,12 +485,18 @@ void main() {
     F0 = vec3(.023,.017,.012);
     rough = clamp(.35+.49*finish.b-.10*rub,.29,.85);
     // Two blind fillets in the turn-in. A narrow burnished lip catches grazing light.
-    vec2 d = (vec2(edge)-vec2(.29,.65))/vec2(.054,.045);
-    vec2 f = exp(-d*d);
+#ifdef VENTANA
+    // From the chair the fillets are finer than a pixel: spread each over it, or they sparkle as dots.
+    vec3 fillet = vec3(.054,.045,.025), wide = sqrt(fillet*fillet + pow(.7*uVent*fwidth(edge), 2.));
+#else
+    const vec3 fillet = vec3(.054,.045,.025), wide = fillet;
+#endif
+    vec2 d = (vec2(edge)-vec2(.29,.65))/wide.xy;
+    vec2 f = exp(-d*d)*fillet.xy/wide.xy;
     float tooling = f.x+f.y;
     N = normalize(N + vec3(dir.x,0.,dir.y)*dot(d,f)*1.25*top);
     alb *= 1.-.68*tooling*top;
-    float gilt = top*(.28+.72*wear)*exp(-pow(abs(edge-.378)/.025,2.));
+    float gilt = top*(.28+.72*wear)*exp(-pow(abs(edge-.378)/wide.z,2.))*fillet.z/wide.z;
     alb += vec3(.16,.067,.011)*gilt;
     F0 += vec3(.11,.052,.012)*gilt;
     float shadow = sdBox(vPos.xz, vec2(uPage.x, uPage.y*.5), uBoard.z);
@@ -517,7 +531,8 @@ void main() {
     // Down on the page only the reading lamp lights the skin; the window's sun stays on the wood and the boards.
     gPiso = 0.;
     // From the chair the cut faces away from the window: what reaches it is the light the desk and the room give back.
-    gCara = .22; alb *= 1. + .7 * uVent;
+    // Its narrow ledges lie flat under the leaf above; as bright as the cut, the sun drew them as a yellow line.
+    gCara = .22; alb *= 1. + uVent * mix(.7, -.45, vN.y);
 #endif
     F0 = vec3(.009);
     rough = .92;
@@ -691,7 +706,7 @@ const ANIMATED = {
 // phone its own width back, so the flat codex stacks its leaves at a readable size.
 export function flatten() {
   const root = document.documentElement
-  delete root.dataset.umbral      // sin libro iluminado no hay cuarto: el telón no puede quedarse
+  delete root.dataset.mirada      // sin libro iluminado no hay cuarto
   if (!root.hasAttribute('data-phone')) return
   delete root.dataset.phone
   document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1'
@@ -706,10 +721,10 @@ export function startBook(env) {
     return null
   }
   const phone = document.documentElement.hasAttribute('data-phone')
-  // Behind the cover the reader waits for the entire edition. Where the room is the way in, it is
-  // printed while they look out of the window. The editor opens at once and works ahead locally.
-  const complete = !!env.edition
-  let gathering = !!env.cover
+  // Behind the cover the reader waits for the entire edition. The editor and ?direct open at once
+  // and work ahead locally.
+  const complete = !!env.cover
+  let gathering = complete
   // The room and its window: only on a desktop page of its own. Not on a phone, inside the editor's
   // frame, nor in an exported manuscript, which does not carry its pictures.
   const cuarto = !phone && window.top === window && !document.documentElement.hasAttribute('data-packed') && matchMedia('(pointer: fine)').matches
@@ -1157,8 +1172,12 @@ export function startBook(env) {
   const pointer = { inside: false, hit: null, nx: 0, ny: 0 }
   const candle = { pos: null, target: null, power: 0, tpower: 0 }
   let VP, invVP, eye
-  const LAMP = () => [-1.04 * L.W, 2.25 * L.ph, -0.9 * L.ph]
-  const LAMP_COL = [1.08, 0.9, 0.72]
+  // At the window's desk the reading light comes in through the window (ventana/horas.js).
+  const lamplight = () => {
+    const pos = [-1.04 * L.W, 2.25 * L.ph, -0.9 * L.ph], col = [1.08, 0.9, 0.72], cielo = [0.2, 0.2, 0.195]
+    return (mirada || env.cover)?.lampara?.(pos, col, cielo) || { pos, col, cielo }
+  }
+  const LAMP = () => lamplight().pos
   const CANDLE_COL = [0.31, 0.215, 0.127]
 
   let restDistance, fittedAspect
@@ -1641,8 +1660,7 @@ export function startBook(env) {
   // position, always yielding to a moving leaf and any new destination.
   let refilling = -1
   async function refill(revision) {
-    await mirada?.entrada
-    const todo = [...await env.edition()]
+    const todo = [...await env.cover.edition]
     while (todo.length && revision === version && wide.matches && !lost) {
       await new Promise(resolve => idle(resolve, {timeout: 400}))
       if (revision !== version || !wide.matches || lost) return
@@ -1655,7 +1673,7 @@ export function startBook(env) {
   }
   function prefetch() {
     if (editing() || gathering) return
-    if (complete && (version > 0 || !env.cover) && refilling !== version) {
+    if (complete && version > 0 && refilling !== version) {
       refilling = version
       refill(version)
     }
@@ -2178,15 +2196,16 @@ export function startBook(env) {
   function setLights(u) {
     mirada?.iluminar(u, u === pageProg.u ? 0 : 1.2)      // while reading the window touches only the wood
     gl.uniform3fv(u.uCam, eye)
-    gl.uniform3fv(u.uLamp, LAMP())
-    gl.uniform3fv(u.uLampCol, LAMP_COL)
+    const { pos, col, cielo } = lamplight()
+    gl.uniform3fv(u.uLamp, pos)
+    gl.uniform3fv(u.uLampCol, col)
     gl.uniform3fv(u.uCur, candle.pos || [0, L.top + 0.2 * L.pw, 0])
     gl.uniform3fv(u.uCurCol, CANDLE_COL.map((c) => c * candle.power))
     gl.uniform1f(u.uCurRange, 0.42 * L.pw)
-    gl.uniform3fv(u.uSky, [0.2, 0.2, 0.195])
+    gl.uniform3fv(u.uSky, cielo)
     gl.uniform3fv(u.uGround, [0.07, 0.05, 0.035])
     gl.uniform1f(u.uExposure, 0.87)
-    gl.uniform1f(u.uLampD0, Math.hypot(...sub(LAMP(), [0, L.top, 0])))
+    gl.uniform1f(u.uLampD0, Math.hypot(...sub(pos, [0, L.top, 0])))
     gl.uniform2f(u.uView, canvas.width, canvas.height)
     gl.uniformMatrix4fv(u.uShadowVP, false, shadowVP)
     gl.uniformMatrix4fv(u.uOccVP, false, occVP)
@@ -2383,8 +2402,7 @@ export function startBook(env) {
       root.dataset.lit = ''
       canvas.hidden = false
       const scans = sharpen.splice(0).map(full => full())
-      // While the candle waits in the dark, the room's own programs go first.
-      Promise.resolve(mirada?.entrada).then(() => { composeStill(); wake() })
+      composeStill()
       if (env.cover) requestAnimationFrame(async () => {
         try {
           await Promise.all([Promise.allSettled(scans), prepareBook()])
@@ -2432,7 +2450,7 @@ export function startBook(env) {
   function composeStill() {
     if (phone || !gl.getExtension('EXT_color_buffer_float') || gl.getParameter(gl.MAX_DRAW_BUFFERS) < 5) return
     const as = (name, source) => source.replace('#version 300 es', '#version 300 es\n#define ' + name)
-    still = { page: program(PAGE_VS, as('STILL', PAGE_FS)), solid: program(SOLID_VS, conVentana(as('STILL', SOLID_FS))),
+    still = { page: program(PAGE_VS, conVentana(as('STILL', PAGE_FS))), solid: program(SOLID_VS, conVentana(as('STILL', SOLID_FS))),
       relight: program(STAGE_VS, RELIGHT_FS), calm: program(STAGE_VS, as('CALM', RELIGHT_FS)), vao: gl.createVertexArray() }
   }
   function stillMaps() {
@@ -2632,7 +2650,7 @@ export function startBook(env) {
   }
 
   // The room around the desk. On a phone the reader stays with the page.
-  const mirada = !cuarto ? null : crearMirada({ gl, M, L, wake, view, book, tarjeta, portada: env.cover?.signal,
+  const mirada = !cuarto ? null : crearMirada({ gl, M, L, wake, view, book, tarjeta, portada: env.cover,
     ocupado: () => editing() || lost || !!drag || !!document.querySelector('dialog[open]'),
     soltar() { candle.tpower = 0; for (const sh of Object.values(sheets)) sh.tpeel = 0; book.style.cursor = '' } })
   if (phone) env.cover?.conectar?.({ wake, L })
